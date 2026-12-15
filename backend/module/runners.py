@@ -11,6 +11,7 @@ import logging
 import random
 import time
 
+import fastapi
 import requests
 
 from backend.app.app_def import (
@@ -133,9 +134,11 @@ def fetch_runner_status(mock: bool = False):
             runners += query_github_runners(repo)
             jobs += query_github_jobs(repo)
 
-        logging.debug(f"Runner status query completed in "
-                      f"{round(time.time() - ts, 2)} seconds. "
-                      f"Total: {len(runners)} runners, {len(jobs)} jobs")
+        logging.debug(
+            f"Runner status query completed in "
+            f"{round(time.time() - ts, 2)} seconds. "
+            f"Total: {len(runners)} runners, {len(jobs)} jobs"
+        )
 
         # Process runner data
         for runner in runners:
@@ -172,7 +175,7 @@ def fetch_runner_status(mock: bool = False):
         return []
 
 
-async def save_runner_status(app: object,
+async def save_runner_status(app: fastapi.applications.FastAPI,
                              mdb: MongoClient,
                              interval: int = API_QUERY_INTERVAL,
                              mock: bool = False):
@@ -184,7 +187,7 @@ async def save_runner_status(app: object,
             status = fetch_runner_status(mock=mock)
 
             # Save status to app state cache as dict keyed by runner name
-            app.state.runner_status_cache = {r["name"]: copy.deepcopy(r) for r in status}
+            app.state.runners_status_cache = {r["name"]: copy.deepcopy(r) for r in status}
 
             # Save runner status to historic and current collections
             for item in status:

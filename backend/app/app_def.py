@@ -74,18 +74,18 @@ MONGODB_URL = f"mongodb://{MONGODB_USER}:{MONGODB_PASS}@{MONGODB_HOST}:{MONGODB_
 
 # Runner Constants
 API_QUERY_INTERVAL = 60
-RUNNER_STATUS_CACHE = "runner_status_cache"
+RUNNER_STATUS_CACHE = "runners_status_cache"
 
 # DB Constants
 DB_RESET_TOKEN = os.getenv("DB_RESET_TOKEN", "default").strip()
 DB_CORE = "orbit"
 
 # DB COLLECTIONS - RUNNER
-DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(name="runner-stats-timestamp")
-DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(name="runner-stats-historic")
+DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(name="runners-stats-timestamp")
+DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(name="runners-stats-historic")
 DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(name="runners-stats-online")
 DB_COLLECTION_RUNNERS_STATS_BUSY = DBCollection(name="runners-stats-busy")
-DB_COLLECTION_LEADERBOARD_STATS = DBCollection(name="leaderboard-stats")
+DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DBCollection(name="runners-stats-leaderboard")
 
 DB_NAME_RUNNERS = DB(
     name=f"{DB_CORE}-runners",
@@ -94,7 +94,7 @@ DB_NAME_RUNNERS = DB(
         DB_COLLECTION_RUNNERS_STATS_HISTORIC,
         DB_COLLECTION_RUNNERS_STATS_BUSY,
         DB_COLLECTION_RUNNERS_STATS_ONLINE,
-        DB_COLLECTION_LEADERBOARD_STATS
+        DB_COLLECTION_RUNNERS_STATS_LEADERBOARD
     ]
 )
 

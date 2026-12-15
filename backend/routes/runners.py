@@ -34,8 +34,12 @@ logger = logging.getLogger(__name__)
 async def get_runners_status(request: Request):
     """ Get the status of all runners. """
 
-    # Retrieve status from cache (dict keyed by name), return as list
-    cache: dict[str, Runner] = getattr(request.app.state, RUNNER_STATUS_CACHE, {})
+    # Retrieve latest status from cache
+    cache: dict[str, Runner] = getattr(
+        request.app.state,
+        RUNNER_STATUS_CACHE,
+        {}
+    )
 
     return list(cache.values())
 
@@ -47,8 +51,13 @@ async def get_runners_status(request: Request):
 async def get_runners_status_by_name(request: Request, name: str):
     """ Get the status of a runner. """
 
-    # Retrieve runner from cache via dict lookup
-    cache: dict[str, Runner] = getattr(request.app.state, RUNNER_STATUS_CACHE, {})
+    # Retrieve runner status from cache
+    cache: dict[str, Runner] = getattr(
+        request.app.state,
+        RUNNER_STATUS_CACHE,
+        {}
+    )
+
     runner: Runner | None = cache.get(name)
 
     if runner is None:
@@ -66,3 +75,20 @@ async def get_runners_status_by_name(request: Request, name: str):
             status_code=status.HTTP_200_OK)
 async def get_runners_status_history(request: Request, name: str):
     """ Get the status history of runners """
+    # TODO:
+
+
+@router.get(f"/api/{API_VERSION}/runners/online-status/{{name}}",
+            tags=["runners"],
+            response_model=Runner,
+            status_code=status.HTTP_200_OK)
+async def get_runners_online_status_by_name(request: Request, name: str):
+    """ Get the online status of a runner. """
+
+
+@router.get(f"/api/{API_VERSION}/runners/busy-status/{{name}}",
+            tags=["runners"],
+            response_model=Runner,
+            status_code=status.HTTP_200_OK)
+async def get_runners_busy_status_by_name(request: Request, name: str):
+    """ Get the busy status of a runner. """
