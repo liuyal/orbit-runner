@@ -9,6 +9,11 @@
 
 from cachetools import TTLCache
 
+from backend.app.app_def import (
+    CACHE_MAX_SIZE,
+    CACHE_TTL_SECONDS
+)
+
 # ---------------------------------------------------------------------------
 # Cache configuration
 # ---------------------------------------------------------------------------
@@ -22,7 +27,7 @@ from cachetools import TTLCache
 #   "test_cases:<project_key>"  → GET /tm/projects/{project_key}/test-cases
 # ---------------------------------------------------------------------------
 
-_cache: TTLCache = TTLCache(maxsize=256, ttl=60)
+_cache: TTLCache = TTLCache(maxsize=CACHE_MAX_SIZE, ttl=CACHE_TTL_SECONDS)
 
 
 def cache_get(key: str):
@@ -42,3 +47,17 @@ def cache_invalidate(*keys: str) -> None:
 
     for key in keys:
         _cache.pop(key, None)
+
+
+def cache_invalidate_prefix(prefix: str) -> None:
+    """Remove all cache entries whose key starts with prefix."""
+
+    for key in list(_cache.keys()):
+        if key.startswith(prefix):
+            _cache.pop(key, None)
+
+
+def cache_clear_all() -> None:
+    """Remove all entries from the cache."""
+
+    _cache.clear()

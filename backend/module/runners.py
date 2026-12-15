@@ -176,7 +176,7 @@ async def save_runner_status(app: object,
                              mdb: MongoClient,
                              interval: int = API_QUERY_INTERVAL,
                              mock: bool = False):
-    """ save runner status to mongodb - runs periodically in background """
+    """ save runner status to MongoDB - runs periodically in background """
 
     while True:
         try:
