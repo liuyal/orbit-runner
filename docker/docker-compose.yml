@@ -28,6 +28,20 @@ services:
     networks:
       - orbit-net
 
+  mongodb-app:
+    build:
+      context: .
+      dockerfile: dockerfile_mongodb
+    image: mongodb-app:latest
+    container_name: mongodb-app
+    restart: unless-stopped
+    mem_limit: 1g
+    command: [ "mongod", "--wiredTigerCacheSizeGB", "0.5" ]
+    ports:
+      - "27017:27017"
+    volumes:
+      - /datadrive/sftp_user/mongodb:/data/db
+
 networks:
   orbit-net:
     external: true
