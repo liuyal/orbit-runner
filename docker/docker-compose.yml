@@ -1,50 +1,47 @@
 services:
 
-  frontend-app:
+  runnner-frontend-app:
     build:
       context: ..
       dockerfile: docker/dockerfile_frontend
-    image: frontend-app:latest
-    container_name: frontend-app
+    image: runners-frontend:latest
+    container_name: runners-frontend
     restart: unless-stopped
     depends_on:
-      - backend-app
-    ports:
-      - "80:80"
-      - "443:443"
+      - runnner-backend-app
+    networks:
+      - orbit-net
 
-  backend-app:
+  runnner-backend-app:
     build:
       context: .
       dockerfile: dockerfile_backend
-    image: backend-app:latest
-    container_name: backend-app
+    image: runners-backend:latest
+    container_name: runners-backend
     restart: unless-stopped
     env_file:
       - ../env/.env
     environment:
       - MONGODB_HOST=mongodb-app
-      - GITHUB_API_URL=${GITHUB_API_URL}
-      - GITHUB_OWNER=${GITHUB_OWNER}
-      - GITHUB_REPOSITORY=${GITHUB_REPOSITORY}
-      - GITHUB_TOKEN=${GITHUB_TOKEN}
-    depends_on:
-      - mongodb-app
-    ports:
-      - "5000:5000"
     volumes:
       - ../:/home/orbit-runner
+    networks:
+      - orbit-net
 
-  mongodb-app:
-    build:
-      context: .
-      dockerfile: dockerfile_mongodb
-    image: mongodb-app:latest
-    container_name: mongodb-app
-    restart: unless-stopped
-    mem_limit: 1g
-    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
-    ports:
-      - "27017:27017"
-    volumes:
-      - /datadrive/sftp_user/mongodb:/data/db
+#  mongodb-app:
+#    build:
+#      context: .
+#      dockerfile: dockerfile_mongodb
+#    image: mongodb-app:latest
+#    container_name: mongodb-app
+#    restart: unless-stopped
+#    mem_limit: 1g
+#    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+#    ports:
+#      - "27017:27017"
+#    volumes:
+#      - /datadrive/sftp_user/mongodb:/data/db
+
+networks:
+  orbit-net:
+    external: true

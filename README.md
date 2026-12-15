@@ -25,8 +25,8 @@ token needs permission to read Actions runners and workflow runs for those
 repositories. Keep the token private.
 
 When running with Docker Compose, the MongoDB host is set to `mongodb-app`
-automatically. The `MONGODB_USER` and `MONGODB_PASS` values must match the
-MongoDB container configuration if you change them.
+automatically. Start Orbit's MongoDB container on the shared `orbit-net`
+network, and ensure the credentials match its configuration.
 
 ## Run with Docker
 
@@ -36,10 +36,10 @@ From the `docker` directory, build and start the services:
 ./setup.sh --build --start
 ```
 
-Open the dashboard at <https://localhost/runner-status>. The application uses
-a self-signed HTTPS certificate, so your browser may show a certificate
-warning. The API documentation is available at
-<https://localhost/api/v1/docs>.
+Start the `orbit-landing` portal, then open
+<https://localhost/runners/status>. The portal terminates HTTPS; its
+self-signed certificate may cause a browser warning. The runner API is
+available through the portal under `/api/v1/runners/`.
 
 To check container status, run `docker ps` from a terminal.
 
@@ -48,4 +48,5 @@ To check container status, run `docker ps` from a terminal.
 - `GET /api/v1/runners/status` — list runner statuses.
 - `GET /api/v1/runners/status/{name}` — get a runner by name.
 
-The API is also available directly on port `5000` when running with Docker.
+The runner containers do not publish host ports. The landing portal accesses
+them by name on the external `orbit-net` network.

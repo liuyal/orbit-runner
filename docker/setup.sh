@@ -77,9 +77,11 @@ fi
 
 
 if [[ -n "$START_FLAG" ]]; then
+  # Shared network with Orbit and the landing portal.
+  docker network inspect orbit-net >/dev/null 2>&1 || docker network create orbit-net || exit 1
   echo "Starting Docker containers..."
-  docker compose -f docker-compose.yml up -d $FORCE_RECREATE_FLAG
-  echo "Access the application at: https://localhost"
+  docker compose -f docker-compose.yml up -d $FORCE_RECREATE_FLAG || exit 1
+  echo "Access the application through the landing portal at: https://localhost/runners/status"
 fi
 
 
