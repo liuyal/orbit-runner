@@ -1,0 +1,64 @@
+services:
+
+  frontend-app:
+    build:
+      context: ..
+      dockerfile: docker/dockerfile_frontend
+    image: frontend-app:latest
+    container_name: frontend-app
+    restart: unless-stopped
+    depends_on:
+      - backend-app
+    ports:
+      - "80:80"
+      - "443:443"
+
+  backend-app:
+    build:
+      context: .
+      dockerfile: dockerfile_backend
+    image: backend-app:latest
+    container_name: backend-app
+    restart: unless-stopped
+    env_file:
+      - ../env/.env
+    environment:
+      - MONGODB_HOST=mongodb-app
+      - GITHUB_API_URL=${GITHUB_API_URL}
+      - GITHUB_OWNER=${GITHUB_OWNER}
+      - GITHUB_REPOSITORY=${GITHUB_REPOSITORY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+    depends_on:
+      - mongodb-app
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../:/home/orbit
+
+  mongodb-app:
+    build:
+      context: .
+      dockerfile: dockerfile_mongodb
+    image: mongodb-app:latest
+    container_name: mongodb-app
+    restart: unless-stopped
+    mem_limit: 1g
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - /datadrive/sftp_user/mongodb:/data/db
+
+  fileserver-app:
+    build:
+      context: .
+      dockerfile: dockerfile_apache
+    image: apache-app:latest
+    container_name: apache-app
+    restart: unless-stopped
+    volumes:
+        - ../:/usr/local/apache2/htdocs/files
+        - /datadrive/sftp_user/orbitfs:/usr/local/apache2/htdocs/files
+    ports:
+      - "8888:80"
+      - "8443:443"

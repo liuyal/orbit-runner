@@ -1,0 +1,185 @@
+/* ========================= */
+/*      Status Badges        */
+/* ========================= */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* Status Badge Variants */
+.status-badge.active {
+  background-color: #064e3b;
+  color: #6ee7b7;
+  border: 1px solid #10b981;
+}
+
+.status-badge.inactive {
+  background-color: #550000;
+  color: #fca5a5;
+  border: 1px solid #f11f1f;
+}
+
+/* Status Badge runner Variants */
+.status-badge.busy {
+  background-color: #914f16;
+  color: #fcd34d;
+  border: 1px solid #f59e0b;
+}
+
+.status-badge.runner.idle {
+  background-color: #253146;
+  color: #94a3b8;
+  border: 1px solid #475569;
+}
+
+/* Status Badge test_status Variants */
+.status-badge.test_status.approved {
+  background-color: #4caf50;
+  color: #fff;
+}
+
+.status-badge.test_status.draft {
+  background-color: #ffd700;
+  color: #222222;
+}
+
+.status-badge.test_status.deprecated {
+  background-color: #9c27b0;
+  color: #fff;
+}
+
+.status-badge.test_status.expected_fail {
+  background-color: #5209a5;
+  color: #fff;
+}
+
+/* Status Badge cycle status Variants */
+.status-badge.cycle_status.complete {
+  background-color: #4caf50;
+  color: #fff;
+  border: 1px solid #00744d;
+}
+
+.status-badge.cycle_status.in_progress {
+  background-color: #ffd700;
+  color: #222222;
+  border: 1px solid #7a6400;
+}
+
+.status-badge.cycle_status.not_started {
+  background-color: #757575;
+  color: #fff;
+  border: 1px solid #292929;
+}
+
+/* Status Badge Priority Variants */
+.status-badge.priority.high {
+  background-color: #ff1100;
+  color: #fff;
+}
+
+.status-badge.priority.medium {
+  background-color: #ffd700;
+  color: #222222;
+}
+
+.status-badge.priority.low {
+  background-color: #2196f3;
+  color: #fff;
+}
+
+/* Status Badge Label Variant */
+.status-badge.label {
+  background-color: #1e2a3d;
+  color: #8ab4f8;
+  border: 1px solid #2f4f7a;
+  font-weight: 600;
+  text-transform: none;
+}
+
+/* Status Badge Frequency Variant */
+.status-badge.frequency {
+  background-color: #2d1b3d;
+  color: #d6a8f0;
+  border: 1px solid #6a3f8a;
+  font-weight: 600;
+  text-transform: none;
+}
+.status-badge.result {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+  line-height: 0;
+  padding: 0;
+  transition: transform 0.2s ease;
+}
+
+.status-badge.result:hover {
+  transform: scale(1.15);
+}
+
+.status-badge.result.pass {
+  background-color: #4caf50;
+  color: #fff;
+}
+
+.status-badge.result.fail {
+  background-color: #f44336;
+  color: #fff;
+}
+
+.status-badge.result.blocked {
+  background-color: #2196f3;
+  color: #fff;
+}
+
+.status-badge.result.not_executed {
+  background-color: #757575;
+  color: #fff;
+}
+
+/* Status Badge Result Variants - Labeled Pill Design */
+.status-badge.result-text {
+  min-width: 76px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  justify-content: center;
+}
+
+.status-badge.result-text.pass {
+  background-color: #4caf50;
+  color: #fff;
+}
+
+.status-badge.result-text.fail {
+  background-color: #f44336;
+  color: #fff;
+}
+
+.status-badge.result-text.blocked {
+  background-color: #2196f3;
+  color: #fff;
+}
+
+.status-badge.result-text.in_progress {
+  background-color: #ffd700;
+  color: #222222;
+}
+
+.status-badge.result-text.not_executed {
+  background-color: #757575;
+  color: #fff;
+}
