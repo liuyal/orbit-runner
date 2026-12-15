@@ -8,6 +8,7 @@
 import asyncio
 import copy
 import logging
+import random
 import time
 
 import requests
@@ -48,9 +49,11 @@ def query_github_jobs(repo: str):
     params = {"per_page": 100, "status": "in_progress"}
 
     # Get all in_progress workflow runs
-    resp = requests.get(url=f"{GITHUB_API_URL}/repos/{GITHUB_OWNER}/{repo}/actions/runs",
-                        headers={'Authorization': f'bearer {GITHUB_TOKEN}'},
-                        params=params)
+    resp = requests.get(
+        url=f"{GITHUB_API_URL}/repos/{GITHUB_OWNER}/{repo}/actions/runs",
+        headers={'Authorization': f'bearer {GITHUB_TOKEN}'},
+        params=params
+    )
 
     # Check for request success
     if resp.status_code != 200:
@@ -60,9 +63,11 @@ def query_github_jobs(repo: str):
     jobs = resp.json()["workflow_runs"]
     running_jobs = []
     for job in jobs:
-        resp = requests.get(url=job["jobs_url"],
-                            headers={'Authorization': f'bearer {GITHUB_TOKEN}'},
-                            params=params)
+        resp = requests.get(
+            url=job["jobs_url"],
+            headers={'Authorization': f'bearer {GITHUB_TOKEN}'},
+            params=params
+        )
 
         if resp.status_code != 200:
             logging.debug(resp.content)
@@ -77,8 +82,45 @@ def query_github_jobs(repo: str):
     return running_jobs
 
 
-def fetch_runner_status():
-    """ fetch runner status from GitHub """
+def generate_mock_runner_status(count: int = 25):
+    """ generate mock runner status without querying GitHub """
+
+    ts = int(time.time())
+    runners = []
+    for i in range(1, count + 1):
+        designation = "build" if i % 2 else "test"
+        runner = {
+            "id": i,
+            "name": f"mock-runner-{i:02d}",
+            "os": "Linux",
+            "status": "online",
+            "busy": random.random() < 0.5,
+            "labels": [
+                {"id": 1000 + i, "name": "self-hosted", "type": "read-only"},
+                {"id": 2000 + i, "name": f"type:{designation}", "type": "custom"},
+            ],
+            "queried_ts": ts,
+            "designation": designation,
+            "job": "-",
+            "job_url": "-",
+            "job_trigger_user": "-",
+        }
+
+        if runner["busy"]:
+            runner["job"] = f".github/workflows/{designation}.yml"
+            runner["job_url"] = f"https://github.com/mock-owner/mock-repo/actions/runs/{i}"
+            runner["job_trigger_user"] = "mock-user"
+
+        runners.append(runner)
+
+    return runners
+
+
+def fetch_runner_status(mock: bool = False):
+    """ fetch runner status from GitHub, or mock data if mock is True """
+
+    if mock:
+        return generate_mock_runner_status()
 
     try:
         # Get runner status from GitHub APIs
@@ -132,13 +174,14 @@ def fetch_runner_status():
 
 async def save_runner_status(app: object,
                              mdb: MongoClient,
-                             interval: int = API_QUERY_INTERVAL):
+                             interval: int = API_QUERY_INTERVAL,
+                             mock: bool = False):
     """ save runner status to mongodb - runs periodically in background """
 
     while True:
         try:
-            # Fetch runner status from GitHub
-            status = fetch_runner_status()
+            # Fetch runner status from GitHub (or mock data)
+            status = fetch_runner_status(mock=mock)
 
             # Save status to app state cache as dict keyed by runner name
             app.state.runner_status_cache = {r["name"]: copy.deepcopy(r) for r in status}

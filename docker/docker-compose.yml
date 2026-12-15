@@ -48,17 +48,3 @@ services:
       - "27017:27017"
     volumes:
       - /datadrive/sftp_user/mongodb:/data/db
-
-  fileserver-app:
-    build:
-      context: .
-      dockerfile: dockerfile_apache
-    image: apache-app:latest
-    container_name: apache-app
-    restart: unless-stopped
-    volumes:
-        - ../:/usr/local/apache2/htdocs/files
-        - /datadrive/sftp_user/orbitfs:/usr/local/apache2/htdocs/files
-    ports:
-      - "8888:80"
-      - "8443:443"

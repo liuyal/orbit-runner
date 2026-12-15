@@ -42,4 +42,10 @@ def build_parser():
         action='store_true',
         help='Set debug mode'
     )
+    parser.add_argument(
+        '--mock',
+        dest='mock',
+        action='store_true',
+        help='Generate mock runner data instead of querying GitHub'
+    )
     return parser
