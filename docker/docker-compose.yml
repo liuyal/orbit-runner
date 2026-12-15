@@ -33,7 +33,7 @@ services:
     ports:
       - "5000:5000"
     volumes:
-      - ../:/home/orbit
+      - ../:/home/orbit-runner
 
   mongodb-app:
     build:
