@@ -174,18 +174,9 @@ async def get_distinct_runners(request: Request):
     return runners
 
 
-# @router.get(f"/api/{API_VERSION}/runners/history/{{name}}",
-#             tags=["runners"],
-#             response_model=list,
-#             status_code=status.HTTP_200_OK)
-# async def get_runners_stats_history(request: Request, name: str):
-#     """ Get the status history of runners """
-#     # TODO:
-#     return []
-
 # #################################################################
 #                          ONLINE STATS
-## #################################################################
+# #################################################################
 
 @router.post(f"/api/{API_VERSION}/runners/online-stats/calculate",
              tags=["runners"],
@@ -258,7 +249,7 @@ async def get_runners_online_stats_by_name(request: Request, name: str):
 
 # #################################################################
 #                          BUSY STATS
-## #################################################################
+# #################################################################
 
 
 @router.post(f"/api/{API_VERSION}/runners/busy-stats/calculate",
@@ -332,7 +323,7 @@ async def get_runners_busy_stats_by_name(request: Request, name: str):
 
 # #################################################################
 #                          JOB STATS
-## #################################################################
+# #################################################################
 
 
 @router.post(f"/api/{API_VERSION}/runners/job-stats/calculate",
@@ -422,3 +413,17 @@ async def get_runners_job_stats_by_name(request: Request, name: str):
     )
 
     return runner_job_stats
+
+
+# #################################################################
+#                          Historic STATS
+# #################################################################
+
+@router.get(f"/api/{API_VERSION}/runners/history/{{name}}",
+            tags=["runners"],
+            response_model=list,
+            status_code=status.HTTP_200_OK)
+async def get_runners_stats_history(request: Request, name: str):
+    """ Get the status history of runners """
+    # TODO:
+    return []
