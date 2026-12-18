@@ -162,6 +162,16 @@ class MongoClient(DatabaseClient):
             ordered=False
         )
 
+    async def upsert_each(self, db_name: str, table: str, key: str, docs: list) -> None:
+        """Upsert each doc keyed on its `key` field, in a single unordered bulk write."""
+
+        if not docs:
+            return
+        await self._db_client[db_name][table].bulk_write(
+            [UpdateOne({key: d[key]}, {"$set": d}, upsert=True) for d in docs],
+            ordered=False
+        )
+
     async def increment(self, db_name: str, table: str, query: dict, counters: dict) -> bool:
         """Atomically $inc counter fields on the record matching query, creating it if missing."""
 

@@ -23,6 +23,7 @@ from backend.app.app_def import (
     DB_COLLECTION_RUNNERS_STATS_HISTORIC,
     DB_COLLECTION_RUNNERS_STATS_ONLINE,
     DB_COLLECTION_RUNNERS_STATS_BUSY,
+    DB_COLLECTION_RUNNERS_STATS_JOB,
     API_QUERY_INTERVAL
 )
 from backend.db.mongodb import MongoClient
@@ -214,6 +215,22 @@ async def save_runner_status(app: fastapi.applications.FastAPI,
                     DB_COLLECTION_RUNNERS_STATS_BUSY.name,
                     {"name": data["name"]},
                     {"total": 1, "busy": 1 if data.get("busy") == True else 0}
+                )
+
+                # Keep running idle/reso/test counters (same classification as job-stats/calculate)
+                job = data.get("job") or ""
+                is_idle = job == "-"
+                is_reso = not is_idle and "reserve_time" in job
+                await mdb.increment(
+                    DB_NAME_RUNNERS.name,
+                    DB_COLLECTION_RUNNERS_STATS_JOB.name,
+                    {"name": data["name"]},
+                    {
+                        "total": 1,
+                        "idle": 1 if is_idle else 0,
+                        "reso": 1 if is_reso else 0,
+                        "test": 0 if (is_idle or is_reso) else 1
+                    }
                 )
 
         except Exception as e:

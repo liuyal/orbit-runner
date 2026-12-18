@@ -90,9 +90,6 @@ DB_COLLECTION_RUNNERS_STATS_DISTINCT = DBCollection(
         index_name="name_unique"
     )
 )
-DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(
-    name="runners-stats-timestamp"
-)
 DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(
     name="runners-stats-historic",
     index=DBIndex(
@@ -104,6 +101,12 @@ DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(
         DBIndex(
             keys=[("queried_ts", 1)],
             index_name="queried_ts_idx",
+            unique=False
+        ),
+        # Covers the job-stats aggregation so it never has to fetch documents
+        DBIndex(
+            keys=[("name", 1), ("job", 1)],
+            index_name="name_job_idx",
             unique=False
         )
     ]
@@ -129,7 +132,6 @@ DB_NAME_RUNNERS = DB(
     name=f"{DB_CORE}-runners",
     collections=[
         DB_COLLECTION_RUNNERS_STATS_DISTINCT,
-        DB_COLLECTION_RUNNERS_STATS_TIMESTAMP,
         DB_COLLECTION_RUNNERS_STATS_HISTORIC,
         DB_COLLECTION_RUNNERS_STATS_BUSY,
         DB_COLLECTION_RUNNERS_STATS_ONLINE,

@@ -7,6 +7,7 @@
 
 # routes/runner.py
 
+import asyncio
 import logging
 
 from fastapi import (
@@ -21,11 +22,11 @@ from backend.app.app_def import (
     API_VERSION,
     RUNNER_STATUS_CACHE,
     DB_NAME_RUNNERS,
-    DB_COLLECTION_RUNNERS_STATS_TIMESTAMP,
     DB_COLLECTION_RUNNERS_STATS_DISTINCT,
     DB_COLLECTION_RUNNERS_STATS_HISTORIC,
     DB_COLLECTION_RUNNERS_STATS_ONLINE,
     DB_COLLECTION_RUNNERS_STATS_BUSY,
+    DB_COLLECTION_RUNNERS_STATS_JOB
 )
 from backend.models.runner import Runner
 
@@ -34,11 +35,38 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 DB_NAME_RUNNERS = DB_NAME_RUNNERS.name
-DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DB_COLLECTION_RUNNERS_STATS_TIMESTAMP.name
 DB_COLLECTION_RUNNERS_STATS_HISTORIC = DB_COLLECTION_RUNNERS_STATS_HISTORIC.name
 DB_COLLECTION_RUNNERS_STATS_DISTINCT = DB_COLLECTION_RUNNERS_STATS_DISTINCT.name
 DB_COLLECTION_RUNNERS_STATS_ONLINE = DB_COLLECTION_RUNNERS_STATS_ONLINE.name
 DB_COLLECTION_RUNNERS_STATS_BUSY = DB_COLLECTION_RUNNERS_STATS_BUSY.name
+DB_COLLECTION_RUNNERS_STATS_JOB = DB_COLLECTION_RUNNERS_STATS_JOB.name
+
+# One rebuild per stats type at a time; references also keep tasks from being garbage collected
+_rebuild_tasks: dict[str, asyncio.Task] = {}
+
+
+def _start_rebuild(key: str, rebuild, db) -> Response:
+    """ Run a stats rebuild in the background and return immediately.
+        If a rebuild for the same key is still running, it is left alone.
+    """
+
+    def _log_result(t: asyncio.Task):
+        if not t.cancelled() and t.exception():
+            logger.error(
+                f"{key} stats rebuild failed: {t.exception()}",
+                exc_info=t.exception()
+            )
+
+        else:
+            logger.info(f"{key} stats rebuild finished")
+
+    task = _rebuild_tasks.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(rebuild(db))
+        _rebuild_tasks[key] = task
+        task.add_done_callback(_log_result)
+
+    return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
 @router.get(f"/api/{API_VERSION}/runners/status",
@@ -84,12 +112,12 @@ async def get_runners_status_by_name(request: Request, name: str):
     return runner
 
 
-@router.get(f"/api/{API_VERSION}/runners/timestamp",
+@router.get(f"/api/{API_VERSION}/runners/time-range",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
-async def get_runners_stats_timestamp(request: Request):
-    """ Get the time stamp range of the database. """
+async def get_runners_stats_time_range(request: Request):
+    """ Get the timestamp range of the database. """
 
     db = request.app.state.mdb
 
@@ -123,7 +151,7 @@ async def get_runners_stats_timestamp(request: Request):
             response_model=list,
             status_code=status.HTTP_200_OK)
 async def get_distinct_runners(request: Request):
-    """ Get all distinct runners from database and write back into collection. """
+    """ Get all distinct runners from database """
 
     db = request.app.state.mdb
 
@@ -155,38 +183,39 @@ async def get_distinct_runners(request: Request):
 #     # TODO:
 #     return []
 
+# #################################################################
+#                          ONLINE STATS
+## #################################################################
 
 @router.post(f"/api/{API_VERSION}/runners/online-stats/calculate",
              tags=["runners"],
-             status_code=status.HTTP_204_NO_CONTENT)
+             status_code=status.HTTP_202_ACCEPTED)
 async def calculate_runner_online_stats(request: Request):
-    """ Rebuild the online/total counters from history (backfill or repair).
+    """ Rebuild the online/total counters from history in the background (backfill or repair).
         Counters are normally maintained incrementally as records are saved.
     """
 
-    db = request.app.state.mdb
-
-    stats = await db.aggregate(
-        DB_NAME_RUNNERS,
-        DB_COLLECTION_RUNNERS_STATS_HISTORIC,
-        [
-            {"$group": {
-                "_id": "$name",
-                "total": {"$sum": 1},
-                "online": {"$sum": {"$cond": [{"$eq": ["$status", "online"]}, 1, 0]}}
-            }}
-        ]
-    )
-
-    for stat in stats:
-        await db.upsert(
+    async def _rebuild_online_stats(db):
+        stats = await db.aggregate(
             DB_NAME_RUNNERS,
-            DB_COLLECTION_RUNNERS_STATS_ONLINE,
-            {"name": stat["_id"], "total": stat["total"], "online": stat["online"]},
-            {"name": stat["_id"]}
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {
+                    "_id": "$name",
+                    "total": {"$sum": 1},
+                    "online": {"$sum": {"$cond": [{"$eq": ["$status", "online"]}, 1, 0]}}
+                }}
+            ]
         )
 
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+        await db.upsert_each(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_ONLINE,
+            "name",
+            [{"name": s["_id"], "total": s["total"], "online": s["online"]} for s in stats]
+        )
+
+    return _start_rebuild("online", _rebuild_online_stats, request.app.state.mdb)
 
 
 @router.get(f"/api/{API_VERSION}/runners/online-stats",
@@ -227,37 +256,40 @@ async def get_runners_online_stats_by_name(request: Request, name: str):
     return runner_online_stats
 
 
+# #################################################################
+#                          BUSY STATS
+## #################################################################
+
+
 @router.post(f"/api/{API_VERSION}/runners/busy-stats/calculate",
              tags=["runners"],
-             status_code=status.HTTP_204_NO_CONTENT)
+             status_code=status.HTTP_202_ACCEPTED)
 async def calculate_runner_busy_stats(request: Request):
-    """ Rebuild the busy/total counters from history (backfill or repair).
+    """ Rebuild the busy/total counters from history in the background (backfill or repair).
         Counters are normally maintained incrementally as records are saved.
     """
 
-    db = request.app.state.mdb
-
-    stats = await db.aggregate(
-        DB_NAME_RUNNERS,
-        DB_COLLECTION_RUNNERS_STATS_HISTORIC,
-        [
-            {"$group": {
-                "_id": "$name",
-                "total": {"$sum": 1},
-                "busy": {"$sum": {"$cond": [{"$eq": ["$busy", True]}, 1, 0]}}
-            }}
-        ]
-    )
-
-    for stat in stats:
-        await db.upsert(
+    async def _rebuild_busy_stats(db):
+        stats = await db.aggregate(
             DB_NAME_RUNNERS,
-            DB_COLLECTION_RUNNERS_STATS_BUSY,
-            {"name": stat["_id"], "total": stat["total"], "busy": stat["busy"]},
-            {"name": stat["_id"]}
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {
+                    "_id": "$name",
+                    "total": {"$sum": 1},
+                    "busy": {"$sum": {"$cond": [{"$eq": ["$busy", True]}, 1, 0]}}
+                }}
+            ]
         )
 
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+        await db.upsert_each(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_BUSY,
+            "name",
+            [{"name": s["_id"], "total": s["total"], "busy": s["busy"]} for s in stats]
+        )
+
+    return _start_rebuild("busy", _rebuild_busy_stats, request.app.state.mdb)
 
 
 @router.get(f"/api/{API_VERSION}/runners/busy-stats",
@@ -296,3 +328,97 @@ async def get_runners_busy_stats_by_name(request: Request, name: str):
     )
 
     return runner_busy_stats
+
+
+# #################################################################
+#                          JOB STATS
+## #################################################################
+
+
+@router.post(f"/api/{API_VERSION}/runners/job-stats/calculate",
+             tags=["runners"],
+             status_code=status.HTTP_202_ACCEPTED)
+async def calculate_runner_job_stats(request: Request):
+    """ Rebuild the job/total counters from history in the background (backfill or repair).
+        Counters are normally maintained incrementally as records are saved.
+    """
+
+    async def _rebuild_job_stats(db):
+        """ Rebuild the job/total counters from history in the background (backfill or repair)."""
+
+        # Classify each job: idle ("-"), reso (reserve_time), otherwise test
+        is_idle_job = {"$eq": ["$_id.job", "-"]}
+        is_reso_job = {"$gte": [{"$indexOfCP": [{"$ifNull": ["$_id.job", ""]}, "reserve_time"]}, 0]}
+
+        # Collapse to distinct (name, job) pairs first so the per-record classification
+        # runs once per distinct job, and the scan is served entirely by name_job_idx.
+        stats = await db.aggregate(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {"_id": {"name": "$name", "job": "$job"}, "n": {"$sum": 1}}},
+                {"$group": {
+                    "_id": "$_id.name",
+                    "total": {"$sum": "$n"},
+                    "idle": {"$sum": {"$cond": [is_idle_job, "$n", 0]}},
+                    "reso": {"$sum": {"$cond": [{"$and": [{"$not": [is_idle_job]}, is_reso_job]}, "$n", 0]}},
+                    "test": {"$sum": {"$cond": [{"$or": [is_idle_job, is_reso_job]}, 0, "$n"]}}
+                }}
+            ]
+        )
+
+        await db.upsert_each(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_JOB,
+            "name",
+            [
+                {
+                    "name": stat["_id"],
+                    "total": stat["total"],
+                    "idle": stat["idle"],
+                    "reso": stat["reso"],
+                    "test": stat["test"]
+                }
+                for stat in stats
+            ]
+        )
+
+    return _start_rebuild("job", _rebuild_job_stats, request.app.state.mdb)
+
+
+@router.get(f"/api/{API_VERSION}/runners/job-stats",
+            tags=["runners"],
+            response_model=list,
+            status_code=status.HTTP_200_OK)
+async def get_runners_job_stats(request: Request):
+    """ Get the job stats of all runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_busy_stats from database
+    runner_job_stats = await db.find(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_JOB,
+        {}
+    )
+
+    return runner_job_stats
+
+
+@router.get(f"/api/{API_VERSION}/runners/job-stats/{{name}}",
+            tags=["runners"],
+            response_model=dict,
+            status_code=status.HTTP_200_OK)
+async def get_runners_job_stats_by_name(request: Request, name: str):
+    """ Get the job stats of a runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_job_stats from database
+    runner_job_stats = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_JOB,
+        {"name": name}
+    )
+
+    return runner_job_stats
