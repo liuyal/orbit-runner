@@ -70,7 +70,7 @@ async def root_api(request: Request):
 
     logger.debug(f"/api/{API_VERSION} path redirecting to docs pages")
     base_url = f"{request.url.scheme}://{request.url.netloc}"
-    return RedirectResponse(url=f"{base_url}/api/{API_VERSION}/docs")
+    return RedirectResponse(url=f"{base_url}/api/{API_VERSION}/runner/docs")
 
 
 @router.get(f"/api/{API_VERSION}/db-export",

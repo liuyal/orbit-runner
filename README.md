@@ -37,16 +37,16 @@ From the `docker` directory, build and start the services:
 ```
 
 Start the `orbit-landing` portal, then open
-<https://localhost/runners/status>. The portal terminates HTTPS; its
+<https://localhost/runner/status>. The portal terminates HTTPS; its
 self-signed certificate may cause a browser warning. The runner API is
-available through the portal under `/api/v1/runners/`.
+available through the portal under `/api/v1/runner/`.
 
 To check container status, run `docker ps` from a terminal.
 
 ## Runner API
 
-- `GET /api/v1/runners/status` — list runner statuses.
-- `GET /api/v1/runners/status/{name}` — get a runner by name.
+- `GET /api/v1/runner/status` — list runner statuses.
+- `GET /api/v1/runner/status/{name}` — get a runner by name.
 
 The runner containers do not publish host ports. The landing portal accesses
 them by name on the external `orbit-net` network.

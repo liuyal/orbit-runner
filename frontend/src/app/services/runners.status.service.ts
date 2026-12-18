@@ -40,6 +40,6 @@ export class RunnersStatusService {
             'Accept': 'application/json'
         });
 
-        return this.http.get<RunnersResponseModel>(`${this.apiUrl}/runners/status`, { headers });
+        return this.http.get<RunnersResponseModel>(`${this.apiUrl}/runner/status`, { headers });
     }
 }

@@ -79,7 +79,7 @@ def _start_rebuild(key: str, rebuild, db) -> Response:
 # #################################################################
 
 
-@router.get(f"/api/{API_VERSION}/runners/status",
+@router.get(f"/api/{API_VERSION}/runner/status",
             tags=["runners"],
             response_model=list[Runner],
             status_code=status.HTTP_200_OK)
@@ -96,7 +96,7 @@ async def get_runners_status(request: Request):
     return list(cache.values())
 
 
-@router.get(f"/api/{API_VERSION}/runners/status/{{name}}",
+@router.get(f"/api/{API_VERSION}/runner/status/{{name}}",
             tags=["runners"],
             response_model=Runner,
             status_code=status.HTTP_200_OK)
@@ -122,7 +122,7 @@ async def get_runners_status_by_name(request: Request, name: str):
     return runner
 
 
-@router.get(f"/api/{API_VERSION}/runners/time-range",
+@router.get(f"/api/{API_VERSION}/runner/time-range",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
@@ -156,7 +156,7 @@ async def get_runners_stats_time_range(request: Request):
     return time_range
 
 
-@router.get(f"/api/{API_VERSION}/runners/distinct",
+@router.get(f"/api/{API_VERSION}/runner/distinct",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -189,7 +189,7 @@ async def get_distinct_runners(request: Request):
 # #################################################################
 
 
-@router.post(f"/api/{API_VERSION}/runners/online-stats/calculate",
+@router.post(f"/api/{API_VERSION}/runner/online-stats/calculate",
              tags=["runners"],
              status_code=status.HTTP_202_ACCEPTED)
 async def calculate_runner_online_stats(request: Request):
@@ -220,7 +220,7 @@ async def calculate_runner_online_stats(request: Request):
     return _start_rebuild("online", _rebuild_online_stats, request.app.state.mdb)
 
 
-@router.get(f"/api/{API_VERSION}/runners/online-stats",
+@router.get(f"/api/{API_VERSION}/runner/online-stats",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -239,7 +239,7 @@ async def get_runners_online_stats(request: Request):
     return runner_online_stats
 
 
-@router.get(f"/api/{API_VERSION}/runners/online-stats/{{name}}",
+@router.get(f"/api/{API_VERSION}/runner/online-stats/{{name}}",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
@@ -263,7 +263,7 @@ async def get_runners_online_stats_by_name(request: Request, name: str):
 # #################################################################
 
 
-@router.post(f"/api/{API_VERSION}/runners/busy-stats/calculate",
+@router.post(f"/api/{API_VERSION}/runner/busy-stats/calculate",
              tags=["runners"],
              status_code=status.HTTP_202_ACCEPTED)
 async def calculate_runner_busy_stats(request: Request):
@@ -294,7 +294,7 @@ async def calculate_runner_busy_stats(request: Request):
     return _start_rebuild("busy", _rebuild_busy_stats, request.app.state.mdb)
 
 
-@router.get(f"/api/{API_VERSION}/runners/busy-stats",
+@router.get(f"/api/{API_VERSION}/runner/busy-stats",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -313,7 +313,7 @@ async def get_runners_busy_stats(request: Request):
     return runner_busy_stats
 
 
-@router.get(f"/api/{API_VERSION}/runners/busy-stats/{{name}}",
+@router.get(f"/api/{API_VERSION}/runner/busy-stats/{{name}}",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
@@ -337,7 +337,7 @@ async def get_runners_busy_stats_by_name(request: Request, name: str):
 # #################################################################
 
 
-@router.post(f"/api/{API_VERSION}/runners/job-stats/calculate",
+@router.post(f"/api/{API_VERSION}/runner/job-stats/calculate",
              tags=["runners"],
              status_code=status.HTTP_202_ACCEPTED)
 async def calculate_runner_job_stats(request: Request):
@@ -388,7 +388,7 @@ async def calculate_runner_job_stats(request: Request):
     return _start_rebuild("job", _rebuild_job_stats, request.app.state.mdb)
 
 
-@router.get(f"/api/{API_VERSION}/runners/job-stats",
+@router.get(f"/api/{API_VERSION}/runner/job-stats",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -407,7 +407,7 @@ async def get_runners_job_stats(request: Request):
     return runner_job_stats
 
 
-@router.get(f"/api/{API_VERSION}/runners/job-stats/{{name}}",
+@router.get(f"/api/{API_VERSION}/runner/job-stats/{{name}}",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
@@ -431,7 +431,7 @@ async def get_runners_job_stats_by_name(request: Request, name: str):
 # #################################################################
 
 
-@router.get(f"/api/{API_VERSION}/runners/history/{{name}}",
+@router.get(f"/api/{API_VERSION}/runner/history/{{name}}",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)

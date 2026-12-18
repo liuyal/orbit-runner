@@ -70,9 +70,9 @@ app = FastAPI(
     title="ORBIT-RUNNER",
     description="API spec for Orbit Runner application",
     version="0.1.0",
-    docs_url=f"/api/{API_VERSION}/docs",
-    redoc_url=f"/api/{API_VERSION}/redoc",
-    openapi_url=f"/api/{API_VERSION}/openapi.json",
+    docs_url=f"/api/{API_VERSION}/runner/docs",
+    redoc_url=f"/api/{API_VERSION}/runner/redoc",
+    openapi_url=f"/api/{API_VERSION}/runner/openapi.json",
     debug=args.debug,
     lifespan=lifespan
 )
