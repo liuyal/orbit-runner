@@ -73,6 +73,7 @@ MONGODB_PORT = os.getenv("MONGODB_PORT", "27017").strip()
 MONGODB_USER = os.getenv("MONGODB_USER", "admin").strip()
 MONGODB_PASS = os.getenv("MONGODB_PASS", "password").strip()
 MONGODB_URL = f"mongodb://{MONGODB_USER}:{MONGODB_PASS}@{MONGODB_HOST}:{MONGODB_PORT}"
+MONGODB_RESET_TOKEN = os.getenv("MONGODB_RESET_TOKEN", "default").strip()
 
 # Runner Constants
 API_QUERY_INTERVAL = 60
@@ -80,7 +81,6 @@ RUNNER_STATUS_CACHE = "runners_status_cache"
 
 # DB Constants
 DB_CORE = "orbit"
-DB_RESET_TOKEN = os.getenv("DB_RESET_TOKEN", "default").strip()
 
 # DB COLLECTIONS - RUNNER
 DB_COLLECTION_RUNNERS_STATS_DISTINCT = DBCollection(
