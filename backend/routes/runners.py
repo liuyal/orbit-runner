@@ -150,7 +150,7 @@ async def get_distinct_runners(request: Request):
 #             tags=["runners"],
 #             response_model=list,
 #             status_code=status.HTTP_200_OK)
-# async def get_runners_status_history(request: Request, name: str):
+# async def get_runners_stats_history(request: Request, name: str):
 #     """ Get the status history of runners """
 #     # TODO:
 #     return []
@@ -189,7 +189,7 @@ async def calculate_runner_online_stats(request: Request):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get(f"/api/{API_VERSION}/runners/online-status",
+@router.get(f"/api/{API_VERSION}/runners/online-stats",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -208,7 +208,7 @@ async def get_runners_online_stats(request: Request):
     return runner_online_stats
 
 
-@router.get(f"/api/{API_VERSION}/runners/online-status/{{name}}",
+@router.get(f"/api/{API_VERSION}/runners/online-stats/{{name}}",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
@@ -260,7 +260,7 @@ async def calculate_runner_busy_stats(request: Request):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get(f"/api/{API_VERSION}/runners/busy-status",
+@router.get(f"/api/{API_VERSION}/runners/busy-stats",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
@@ -279,7 +279,7 @@ async def get_runners_busy_stats(request: Request):
     return runner_busy_stats
 
 
-@router.get(f"/api/{API_VERSION}/runners/busy-status/{{name}}",
+@router.get(f"/api/{API_VERSION}/runners/busy-stats/{{name}}",
             tags=["runners"],
             response_model=dict,
             status_code=status.HTTP_200_OK)
