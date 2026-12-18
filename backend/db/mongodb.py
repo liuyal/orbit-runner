@@ -12,7 +12,7 @@ import logging
 
 from bson import ObjectId
 from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ReturnDocument
+from pymongo import ReturnDocument, UpdateOne
 
 from backend.app.app_def import (
     MONGODB_URL,
@@ -64,29 +64,6 @@ class MongoClient(DatabaseClient):
         if self._db_client is not None:
             self._db_client.close()
 
-    async def configure(self, **kwargs) -> None:
-        """ Configure database connection parameters.
-            Retries up to 3 times with brief backoff to survive the transient
-            AutoReconnect that MongoDB sometimes raises immediately after a
-            drop_database while the server re-establishes internal state.
-        """
-
-        max_attempts = 3
-        for attempt in range(1, max_attempts + 1):
-            try:
-                await self._configure(**kwargs)
-                return
-
-            except Exception as e:
-                if attempt == max_attempts:
-                    raise
-
-                wait = attempt * 0.5
-                logging.warning(f"configure() attempt {attempt} failed ({e}); "
-                                f"retrying in {wait}s…")
-
-                await asyncio.sleep(wait)
-
     async def _configure(self, **kwargs) -> None:
         """Internal configure implementation (called by configure with retry)."""
 
@@ -111,19 +88,36 @@ class MongoClient(DatabaseClient):
                         collection.name,
                         validator={"$jsonSchema": collection.schema}
                     )
-
                 if collection.index:
                     await self._db_client[db.name][collection.name].create_index(
                         keys=collection.index.keys,
                         name=collection.index.index_name,
-                        unique=True
+                        unique=collection.index.unique
                     )
+
+    async def configure(self, **kwargs) -> None:
+        """ Configure database connection parameters. """
+
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                await self._configure(**kwargs)
+                return
+
+            except Exception as e:
+                if attempt == max_attempts:
+                    raise
+
+                wait = attempt * 0.5
+                logging.warning(f"configure() attempt {attempt} failed ({e}); "
+                                f"retrying in {wait}s…")
+
+                await asyncio.sleep(wait)
 
     async def export(self, db_name: str, **kwargs) -> dict:
         """Export the entire contents of a database as a dict. """
 
         db = self._db_client[db_name]
-
         export_data = {}
         collection_names = await db.list_collection_names()
         for collection_name in collection_names:
@@ -131,7 +125,6 @@ class MongoClient(DatabaseClient):
             documents = await cursor.to_list(length=None)
             documents = [self._convert_object_id(doc) for doc in documents]
             export_data[collection_name] = documents
-
         return export_data
 
     async def list_collections(self, db_name: str) -> list:
@@ -147,92 +140,68 @@ class MongoClient(DatabaseClient):
         async for doc in cursor:
             yield self._convert_object_id(doc)
 
-    async def create(self,
-                     db_name: str,
-                     table: str,
-                     data: dict) -> bool:
+    async def create(self, db_name: str, table: str, data: dict) -> bool:
         """Insert a new record into the database."""
 
         await self._db_client[db_name][table].insert_one(data)
-
         return True
 
-    async def count(self,
-                    db_name: str,
-                    table: str,
-                    query: dict) -> int:
+    async def upsert(self, db_name: str, table: str, data: dict, query: dict) -> bool:
+        """Insert a record if no record matches the query, otherwise update it."""
+
+        await self._db_client[db_name][table].update_one(query, {"$set": data}, upsert=True)
+        return True
+
+    async def upsert_many(self, db_name: str, table: str, field: str, values: list) -> None:
+        """Insert each value as {field: value} if missing, in a single unordered bulk write."""
+
+        if not values:
+            return
+        await self._db_client[db_name][table].bulk_write(
+            [UpdateOne({field: v}, {"$setOnInsert": {field: v}}, upsert=True) for v in values],
+            ordered=False
+        )
+
+    async def count(self, db_name: str, table: str, query: dict) -> int:
         """Count records in the database matching the query."""
 
         return await self._db_client[db_name][table].count_documents(query)
 
-    async def find(self,
-                   db_name: str,
-                   table: str,
-                   query: dict,
-                   projection: dict | None = None) -> list:
+    async def find(self, db_name: str, table: str, query: dict, projection: dict | None = None) -> list:
         """Retrieve records from the database."""
 
         cursor = self._db_client[db_name][table].find(query, projection)
         results = await cursor.to_list()
         results = [self._convert_object_id(p) for p in results]
-
         return results
 
-    async def find_one(self,
-                       db_name: str,
-                       table: str,
-                       query: dict) -> dict:
+    async def find_one(self, db_name: str, table: str, query: dict) -> dict:
         """Retrieve a single record from the database."""
 
         result = await self._db_client[db_name][table].find_one(query)
         result = self._convert_object_id(result)
-
         return result
 
-    async def update(self,
-                     db_name: str,
-                     table: str,
-                     data: dict,
-                     query: dict) -> tuple:
+    async def update(self, db_name: str, table: str, data: dict, query: dict) -> tuple:
         """Update records in the database."""
 
         result = await self._db_client[db_name][table].update_many(query, {"$set": data})
-
         return result, result.matched_count
 
-    async def delete(self,
-                     db_name: str,
-                     table: str,
-                     query: dict) -> tuple:
+    async def delete(self, db_name: str, table: str, query: dict) -> tuple:
         """Delete records from the database."""
 
         result = await self._db_client[db_name][table].delete_many(query)
-
         return result, result.deleted_count
 
-    async def delete_one(self,
-                         db_name: str,
-                         table: str,
-                         query: dict) -> tuple:
+    async def delete_one(self, db_name: str, table: str, query: dict) -> tuple:
         """Delete records from the database."""
 
         result = await self._db_client[db_name][table].delete_one(query)
-
         return result, result.deleted_count
 
     async def get_next_sequence(self, db_name: str, sequence_name: str) -> int:
-        """Return the next integer in a named atomic counter sequence.
-
-        Uses MongoDB's findOneAndUpdate + $inc to guarantee that no two
-        concurrent callers can ever receive the same value — eliminating the
-        read-max-then-insert race condition.
-
-        Counters are stored in the `counters` collection of `db_name`:
-            { "_id": "<sequence_name>", "seq": <int> }
-
-        The counter is created automatically on first use (upsert=True).
-        The sequence is 1-based: the first call returns 1.
-        """
+        """Return the next integer in a named atomic counter sequence."""
 
         result = await self._db_client[db_name]["counters"].find_one_and_update(
             {"_id": sequence_name},
@@ -240,23 +209,10 @@ class MongoClient(DatabaseClient):
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
-
         return int(result["seq"])
 
     async def sync_sequence(self, db_name: str, sequence_name: str, min_value: int) -> None:
-        """Advance the named counter to at least min_value.
-
-        Called whenever a manually-supplied key is accepted so that the next
-        auto-generated key can never collide with any key the user has already
-        inserted.
-
-        Uses MongoDB's $max operator, which is a no-op when the stored seq is
-        already >= min_value, and is itself atomic — safe under concurrency.
-
-        Example: user inserts keys T1, T2, T4 manually.
-            sync_sequence(..., 4) is called for each accepted key.
-            Counter ends up at 4.  Next auto-generated key → T5.
-        """
+        """Advance the named counter to at least min_value."""
 
         await self._db_client[db_name]["counters"].update_one(
             {"_id": sequence_name},
@@ -264,10 +220,16 @@ class MongoClient(DatabaseClient):
             upsert=True,
         )
 
-    async def execute_raw(self,
-                          command,
-                          *args,
-                          **kwargs):
-        """ Execute a raw query or command
-            (SQL for SQLite, command for MongoDB).
-        """
+    async def distinct(self, db_name: str, table: str, field: str, query: dict | None = None) -> list:
+        """Retrieve unique values of a field, optionally filtered by query."""
+
+        return await self._db_client[db_name][table].distinct(field, query or {})
+
+    async def aggregate(self, db_name: str, table: str, pipeline: list) -> list:
+        """Run an aggregation pipeline and return the results."""
+
+        cursor = self._db_client[db_name][table].aggregate(pipeline)
+        return await cursor.to_list(length=None)
+
+    async def execute_raw(self, command, *args, **kwargs):
+        """ Execute a raw query or command"""

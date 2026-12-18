@@ -25,6 +25,7 @@ class DBTarget(str, Enum):
 class DBIndex:
     keys: list[tuple[str, int]]
     index_name: str
+    unique: bool = True
 
 
 @dataclass
@@ -77,23 +78,37 @@ API_QUERY_INTERVAL = 60
 RUNNER_STATUS_CACHE = "runners_status_cache"
 
 # DB Constants
-DB_RESET_TOKEN = os.getenv("DB_RESET_TOKEN", "default").strip()
 DB_CORE = "orbit"
+DB_RESET_TOKEN = os.getenv("DB_RESET_TOKEN", "default").strip()
 
 # DB COLLECTIONS - RUNNER
+DB_COLLECTION_RUNNERS_STATS_DISTINCT = DBCollection(
+    name="runners-stats-distinct",
+    index=DBIndex(keys=[("name", 1)], index_name="name_unique")
+)
 DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(name="runners-stats-timestamp")
-DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(name="runners-stats-historic")
-DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(name="runners-stats-online")
+DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(
+    name="runners-stats-historic",
+    index=DBIndex(
+        keys=[("name", 1), ("status", 1)],
+        index_name="name_status_idx",
+        unique=False
+    )
+)
 DB_COLLECTION_RUNNERS_STATS_BUSY = DBCollection(name="runners-stats-busy")
+DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(name="runners-stats-online")
+DB_COLLECTION_RUNNERS_STATS_JOB = DBCollection(name="runners-stats-job")
 DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DBCollection(name="runners-stats-leaderboard")
 
 DB_NAME_RUNNERS = DB(
     name=f"{DB_CORE}-runners",
     collections=[
+        DB_COLLECTION_RUNNERS_STATS_DISTINCT,
         DB_COLLECTION_RUNNERS_STATS_TIMESTAMP,
         DB_COLLECTION_RUNNERS_STATS_HISTORIC,
         DB_COLLECTION_RUNNERS_STATS_BUSY,
         DB_COLLECTION_RUNNERS_STATS_ONLINE,
+        DB_COLLECTION_RUNNERS_STATS_JOB,
         DB_COLLECTION_RUNNERS_STATS_LEADERBOARD
     ]
 )
