@@ -33,6 +33,7 @@ class DBCollection:
     name: str
     schema: Optional[dict] = field(default_factory=dict)
     index: Optional[DBIndex] = None
+    extra_indexes: list[DBIndex] = field(default_factory=list)
 
 
 @dataclass
@@ -84,21 +85,45 @@ DB_RESET_TOKEN = os.getenv("DB_RESET_TOKEN", "default").strip()
 # DB COLLECTIONS - RUNNER
 DB_COLLECTION_RUNNERS_STATS_DISTINCT = DBCollection(
     name="runners-stats-distinct",
-    index=DBIndex(keys=[("name", 1)], index_name="name_unique")
+    index=DBIndex(
+        keys=[("name", 1)],
+        index_name="name_unique"
+    )
 )
-DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(name="runners-stats-timestamp")
+DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DBCollection(
+    name="runners-stats-timestamp"
+)
 DB_COLLECTION_RUNNERS_STATS_HISTORIC = DBCollection(
     name="runners-stats-historic",
     index=DBIndex(
         keys=[("name", 1), ("status", 1)],
         index_name="name_status_idx",
         unique=False
+    ),
+    extra_indexes=[
+        DBIndex(
+            keys=[("queried_ts", 1)],
+            index_name="queried_ts_idx",
+            unique=False
+        )
+    ]
+)
+DB_COLLECTION_RUNNERS_STATS_BUSY = DBCollection(
+    name="runners-stats-busy"
+)
+DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(
+    name="runners-stats-online",
+    index=DBIndex(
+        keys=[("name", 1)],
+        index_name="name_unique"
     )
 )
-DB_COLLECTION_RUNNERS_STATS_BUSY = DBCollection(name="runners-stats-busy")
-DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(name="runners-stats-online")
-DB_COLLECTION_RUNNERS_STATS_JOB = DBCollection(name="runners-stats-job")
-DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DBCollection(name="runners-stats-leaderboard")
+DB_COLLECTION_RUNNERS_STATS_JOB = DBCollection(
+    name="runners-stats-job"
+)
+DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DBCollection(
+    name="runners-stats-leaderboard"
+)
 
 DB_NAME_RUNNERS = DB(
     name=f"{DB_CORE}-runners",

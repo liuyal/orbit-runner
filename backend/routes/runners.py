@@ -21,9 +21,11 @@ from backend.app.app_def import (
     API_VERSION,
     RUNNER_STATUS_CACHE,
     DB_NAME_RUNNERS,
+    DB_COLLECTION_RUNNERS_STATS_TIMESTAMP,
     DB_COLLECTION_RUNNERS_STATS_DISTINCT,
     DB_COLLECTION_RUNNERS_STATS_HISTORIC,
     DB_COLLECTION_RUNNERS_STATS_ONLINE,
+    DB_COLLECTION_RUNNERS_STATS_BUSY,
 )
 from backend.models.runner import Runner
 
@@ -32,9 +34,11 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 DB_NAME_RUNNERS = DB_NAME_RUNNERS.name
+DB_COLLECTION_RUNNERS_STATS_TIMESTAMP = DB_COLLECTION_RUNNERS_STATS_TIMESTAMP.name
 DB_COLLECTION_RUNNERS_STATS_HISTORIC = DB_COLLECTION_RUNNERS_STATS_HISTORIC.name
 DB_COLLECTION_RUNNERS_STATS_DISTINCT = DB_COLLECTION_RUNNERS_STATS_DISTINCT.name
 DB_COLLECTION_RUNNERS_STATS_ONLINE = DB_COLLECTION_RUNNERS_STATS_ONLINE.name
+DB_COLLECTION_RUNNERS_STATS_BUSY = DB_COLLECTION_RUNNERS_STATS_BUSY.name
 
 
 @router.get(f"/api/{API_VERSION}/runners/status",
@@ -80,12 +84,46 @@ async def get_runners_status_by_name(request: Request, name: str):
     return runner
 
 
+@router.get(f"/api/{API_VERSION}/runners/timestamp",
+            tags=["runners"],
+            response_model=dict,
+            status_code=status.HTTP_200_OK)
+async def get_runners_stats_timestamp(request: Request):
+    """ Get the time stamp range of the database. """
+
+    db = request.app.state.mdb
+
+    projection = {"queried_ts": 1, "_id": 0}
+
+    earliest_record = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+        {},
+        sort=[("queried_ts", 1)],
+        projection=projection
+    )
+    latest_record = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+        {},
+        sort=[("queried_ts", -1)],
+        projection=projection
+    )
+
+    timestamp = {
+        "earliest": earliest_record["queried_ts"] if earliest_record else None,
+        "latest": latest_record["queried_ts"] if latest_record else None
+    }
+
+    return timestamp
+
+
 @router.get(f"/api/{API_VERSION}/runners/distinct",
             tags=["runners"],
             response_model=list,
             status_code=status.HTTP_200_OK)
 async def get_distinct_runners(request: Request):
-    """ Get all distinct runners from db and write back into collection. """
+    """ Get all distinct runners from database and write back into collection. """
 
     db = request.app.state.mdb
 
@@ -97,7 +135,7 @@ async def get_distinct_runners(request: Request):
         {}
     )
 
-    # Save back into db list
+    # Save back into database list
     await db.upsert_many(
         DB_NAME_RUNNERS,
         DB_COLLECTION_RUNNERS_STATS_DISTINCT,
@@ -118,34 +156,16 @@ async def get_distinct_runners(request: Request):
 #     return []
 
 
-@router.get(f"/api/{API_VERSION}/runners/online-status/{{name}}",
-            tags=["runners"],
-            response_model=list,
-            status_code=status.HTTP_200_OK)
-async def get_runners_online_status_by_name(request: Request, name: str):
-    """ Get the online status of a runner. """
-
-    db = request.app.state.mdb
-
-    # Retrieve runner_online_stats from database
-    runner_online_stats = await db.find(
-        DB_NAME_RUNNERS,
-        DB_COLLECTION_RUNNERS_STATS_ONLINE,
-        {"name": name}
-    )
-
-    return runner_online_stats
-
-
 @router.post(f"/api/{API_VERSION}/runners/online-stats/calculate",
              tags=["runners"],
              status_code=status.HTTP_204_NO_CONTENT)
 async def calculate_runner_online_stats(request: Request):
-    """ Calculate the online stats of all runners. """
+    """ Rebuild the online/total counters from history (backfill or repair).
+        Counters are normally maintained incrementally as records are saved.
+    """
 
     db = request.app.state.mdb
 
-    # Single pass: online/total counts per runner
     stats = await db.aggregate(
         DB_NAME_RUNNERS,
         DB_COLLECTION_RUNNERS_STATS_HISTORIC,
@@ -158,14 +178,121 @@ async def calculate_runner_online_stats(request: Request):
         ]
     )
 
-    # for stat in stats:
-    #     print(stat["_id"], stat["online"], stat["total"])
+    for stat in stats:
+        await db.upsert(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_ONLINE,
+            {"name": stat["_id"], "total": stat["total"], "online": stat["online"]},
+            {"name": stat["_id"]}
+        )
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-# @router.get(f"/api/{API_VERSION}/runners/busy-status/{{name}}",
-#             tags=["runners"],
-#             response_model=list,
-#             status_code=status.HTTP_200_OK)
-# async def get_runners_busy_status_by_name(request: Request, name: str):
-#     """ Get the busy status of a runner. """
+
+@router.get(f"/api/{API_VERSION}/runners/online-status",
+            tags=["runners"],
+            response_model=list,
+            status_code=status.HTTP_200_OK)
+async def get_runners_online_stats(request: Request):
+    """ Get the online status of all runners. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_online_stats from database
+    runner_online_stats = await db.find(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_ONLINE,
+        {}
+    )
+
+    return runner_online_stats
+
+
+@router.get(f"/api/{API_VERSION}/runners/online-status/{{name}}",
+            tags=["runners"],
+            response_model=dict,
+            status_code=status.HTTP_200_OK)
+async def get_runners_online_stats_by_name(request: Request, name: str):
+    """ Get the online status of a runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_online_stats from database
+    runner_online_stats = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_ONLINE,
+        {"name": name}
+    )
+
+    return runner_online_stats
+
+
+@router.post(f"/api/{API_VERSION}/runners/busy-stats/calculate",
+             tags=["runners"],
+             status_code=status.HTTP_204_NO_CONTENT)
+async def calculate_runner_busy_stats(request: Request):
+    """ Rebuild the busy/total counters from history (backfill or repair).
+        Counters are normally maintained incrementally as records are saved.
+    """
+
+    db = request.app.state.mdb
+
+    stats = await db.aggregate(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+        [
+            {"$group": {
+                "_id": "$name",
+                "total": {"$sum": 1},
+                "busy": {"$sum": {"$cond": [{"$eq": ["$busy", True]}, 1, 0]}}
+            }}
+        ]
+    )
+
+    for stat in stats:
+        await db.upsert(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_BUSY,
+            {"name": stat["_id"], "total": stat["total"], "busy": stat["busy"]},
+            {"name": stat["_id"]}
+        )
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(f"/api/{API_VERSION}/runners/busy-status",
+            tags=["runners"],
+            response_model=list,
+            status_code=status.HTTP_200_OK)
+async def get_runners_busy_stats(request: Request):
+    """ Get the busy status of all runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_busy_stats from database
+    runner_busy_stats = await db.find(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_BUSY,
+        {}
+    )
+
+    return runner_busy_stats
+
+
+@router.get(f"/api/{API_VERSION}/runners/busy-status/{{name}}",
+            tags=["runners"],
+            response_model=dict,
+            status_code=status.HTTP_200_OK)
+async def get_runners_busy_stats_by_name(request: Request, name: str):
+    """ Get the busy status of a runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_busy_stats from database
+    runner_busy_stats = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_BUSY,
+        {"name": name}
+    )
+
+    return runner_busy_stats

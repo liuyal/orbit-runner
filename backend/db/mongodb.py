@@ -88,11 +88,11 @@ class MongoClient(DatabaseClient):
                         collection.name,
                         validator={"$jsonSchema": collection.schema}
                     )
-                if collection.index:
+                for index in ([collection.index] if collection.index else []) + collection.extra_indexes:
                     await self._db_client[db.name][collection.name].create_index(
-                        keys=collection.index.keys,
-                        name=collection.index.index_name,
-                        unique=collection.index.unique
+                        keys=index.keys,
+                        name=index.index_name,
+                        unique=index.unique
                     )
 
     async def configure(self, **kwargs) -> None:
@@ -162,6 +162,12 @@ class MongoClient(DatabaseClient):
             ordered=False
         )
 
+    async def increment(self, db_name: str, table: str, query: dict, counters: dict) -> bool:
+        """Atomically $inc counter fields on the record matching query, creating it if missing."""
+
+        await self._db_client[db_name][table].update_one(query, {"$inc": counters}, upsert=True)
+        return True
+
     async def count(self, db_name: str, table: str, query: dict) -> int:
         """Count records in the database matching the query."""
 
@@ -175,10 +181,11 @@ class MongoClient(DatabaseClient):
         results = [self._convert_object_id(p) for p in results]
         return results
 
-    async def find_one(self, db_name: str, table: str, query: dict) -> dict:
+    async def find_one(self, db_name: str, table: str, query: dict,
+                       sort: list | None = None, projection: dict | None = None) -> dict:
         """Retrieve a single record from the database."""
 
-        result = await self._db_client[db_name][table].find_one(query)
+        result = await self._db_client[db_name][table].find_one(query, projection, sort=sort)
         result = self._convert_object_id(result)
         return result
 
