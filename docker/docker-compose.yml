@@ -1,39 +1,39 @@
 services:
 
-  runnner-frontend-app:
+  runner-frontend:
     build:
       context: ..
       dockerfile: docker/dockerfile_frontend
-    image: runners-frontend:latest
-    container_name: runners-frontend
+    image: runner-frontend:latest
+    container_name: runner-frontend
     restart: unless-stopped
     depends_on:
-      - runnner-backend-app
+      - runner-backend
     networks:
       - orbit-net
 
-  runnner-backend-app:
+  runner-backend:
     build:
       context: .
       dockerfile: dockerfile_backend
-    image: runners-backend:latest
-    container_name: runners-backend
+    image: runner-backend:latest
+    container_name: runner-backend
     restart: unless-stopped
     env_file:
       - ../env/.env
     environment:
-      - MONGODB_HOST=mongodb-app
+      - MONGODB_HOST=mongodb
     volumes:
       - ../:/home/orbit-runner
     networks:
       - orbit-net
 
-  mongodb-app:
+  mongodb:
     build:
       context: .
       dockerfile: dockerfile_mongodb
-    image: mongodb-app:latest
-    container_name: mongodb-app
+    image: mongodb:latest
+    container_name: mongodb
     restart: unless-stopped
     mem_limit: 1g
     command: [ "mongod", "--wiredTigerCacheSizeGB", "0.5" ]
