@@ -41,6 +41,11 @@ DB_COLLECTION_RUNNERS_STATS_ONLINE = DB_COLLECTION_RUNNERS_STATS_ONLINE.name
 DB_COLLECTION_RUNNERS_STATS_BUSY = DB_COLLECTION_RUNNERS_STATS_BUSY.name
 DB_COLLECTION_RUNNERS_STATS_JOB = DB_COLLECTION_RUNNERS_STATS_JOB.name
 
+# #################################################################
+#                        Helper Functions
+# #################################################################
+
+
 # One rebuild per stats type at a time; references also keep tasks from being garbage collected
 _rebuild_tasks: dict[str, asyncio.Task] = {}
 
@@ -67,6 +72,11 @@ def _start_rebuild(key: str, rebuild, db) -> Response:
         task.add_done_callback(_log_result)
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+# #################################################################
+#                         RUNNER STATUS
+# #################################################################
 
 
 @router.get(f"/api/{API_VERSION}/runners/status",
@@ -138,12 +148,12 @@ async def get_runners_stats_time_range(request: Request):
         projection=projection
     )
 
-    timestamp = {
+    time_range = {
         "earliest": earliest_record["queried_ts"] if earliest_record else None,
         "latest": latest_record["queried_ts"] if latest_record else None
     }
 
-    return timestamp
+    return time_range
 
 
 @router.get(f"/api/{API_VERSION}/runners/distinct",
@@ -177,6 +187,7 @@ async def get_distinct_runners(request: Request):
 # #################################################################
 #                          ONLINE STATS
 # #################################################################
+
 
 @router.post(f"/api/{API_VERSION}/runners/online-stats/calculate",
              tags=["runners"],
@@ -337,7 +348,7 @@ async def calculate_runner_job_stats(request: Request):
     async def _rebuild_job_stats(db):
         """ Rebuild the job/total counters from history in the background (backfill or repair)."""
 
-        # Classify each job: idle ("-"), reso (reserve_time), otherwise test
+        # Classify each job
         is_idle_job = {"$eq": ["$_id.job", "-"]}
         is_reso_job = {"$gte": [{"$indexOfCP": [{"$ifNull": ["$_id.job", ""]}, "reserve_time"]}, 0]}
 
@@ -418,6 +429,7 @@ async def get_runners_job_stats_by_name(request: Request, name: str):
 # #################################################################
 #                          Historic STATS
 # #################################################################
+
 
 @router.get(f"/api/{API_VERSION}/runners/history/{{name}}",
             tags=["runners"],
