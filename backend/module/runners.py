@@ -92,7 +92,13 @@ def generate_mock_runner_status(count: int = 25):
     ts = int(time.time())
     runners = []
     for i in range(1, count + 1):
-        designation = "build" if i % 2 else "test"
+        designation = random.choice(["A", "B", "C"])
+        job_type = random.choice(["reserve_time", "test", "build", "-"])
+        if job_type == "-":
+            job_yml = "-"
+        else:
+            job_yml = f".github/workflows/{job_type}.yml"
+
         runner = {
             "id": i,
             "name": f"mock-runner-{i:02d}",
@@ -111,7 +117,7 @@ def generate_mock_runner_status(count: int = 25):
         }
 
         if runner["busy"]:
-            runner["job"] = f".github/workflows/{designation}.yml"
+            runner["job"] = job_yml
             runner["job_url"] = f"https://github.com/mock-owner/mock-repo/actions/runs/{i}"
             runner["job_trigger_user"] = "mock-user"
 
