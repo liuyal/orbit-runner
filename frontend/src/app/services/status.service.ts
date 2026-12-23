@@ -17,7 +17,7 @@ export interface RunnerStatus {
     job_trigger_user: string;
 }
 
-export interface RunnersResponseModel {
+export interface RunnersStatusResponseModel {
     runners: RunnerStatus[];
 }
 
@@ -34,12 +34,12 @@ export class RunnersStatusService {
     * Get a list of runners
     * @returns An observable that emits the runners response model containing an array of connected runners.
     */
-    getRunners(): Observable<RunnersResponseModel> {
+    getRunners(): Observable<RunnersStatusResponseModel> {
         const headers = new HttpHeaders({
             'Content-Type': 'application/json',
             'Accept': 'application/json'
         });
 
-        return this.http.get<RunnersResponseModel>(`${this.apiUrl}/runner/status`, { headers });
+        return this.http.get<RunnersStatusResponseModel>(`${this.apiUrl}/runner/status`, { headers });
     }
 }

@@ -28,7 +28,8 @@ main > router-outlet {
   display: none;
 }
 
-main > *:not(router-outlet) {
+/* The router creates these views, so they don't carry this component's style scope */
+main > ::ng-deep *:not(router-outlet) {
   flex: 1;
   min-height: 0;
   overflow: auto;

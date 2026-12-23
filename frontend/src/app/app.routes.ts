@@ -1,8 +1,11 @@
 import { Routes } from '@angular/router';
-import { RunnersStatus } from './view/runners-status/runners.status';
+import { Status } from './view/status/status';
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'runner-status', pathMatch: 'full' },
-  { path: 'status', component: RunnersStatus },
-  { path: 'runner-status', component: RunnersStatus },
+  { path: '', redirectTo: 'status', pathMatch: 'full' },
+  { path: 'status', component: Status },
+  {
+    path: 'dashboard',
+    loadComponent: () => import('./view/dashboard/dashboard').then((m) => m.Dashboard)
+  }
 ];

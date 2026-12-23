@@ -28,6 +28,7 @@ from backend.app.app_def import (
     DB_COLLECTION_RUNNERS_STATS_BUSY,
     DB_COLLECTION_RUNNERS_STATS_JOB
 )
+from backend.app.cache import cache_get, cache_set
 from backend.models.runner import Runner
 
 router = APIRouter()
@@ -182,6 +183,35 @@ async def get_distinct_runners(request: Request):
     )
 
     return runners
+
+
+@router.get(f"/api/{API_VERSION}/runner/designations",
+            tags=["runners"],
+            response_model=dict[str, str],
+            status_code=status.HTTP_200_OK)
+async def get_runners_designations(request: Request):
+    """ Get the most recently recorded designation of each runner. """
+
+    designations = cache_get("runners:designations")
+
+    if designations is None:
+        records = await request.app.state.mdb.aggregate(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {
+                    "_id": {"name": "$name", "designation": "$designation"},
+                    "last": {"$max": "$queried_ts"}
+                }},
+                {"$sort": {"last": 1}},
+                {"$group": {"_id": "$_id.name", "designation": {"$last": "$_id.designation"}}}
+            ]
+        )
+
+        designations = {r["_id"]: r["designation"] or "-" for r in records}
+        cache_set("runners:designations", designations)
+
+    return designations
 
 
 # #################################################################
