@@ -103,7 +103,7 @@ def generate_mock_runner_status(count: int = 25):
             "id": i,
             "name": f"mock-runner-{i:02d}",
             "os": "Linux",
-            "status": "online",
+            "status": random.choice(["online", "offline"]),
             "busy": random.random() < 0.5,
             "labels": [
                 {"id": 1000 + i, "name": "self-hosted", "type": "read-only"},

@@ -14,9 +14,9 @@
   --text: #dfe3ea;
   --text-dim: #949cab;
   --text-faint: #6b7280;
-  --accent: #d4762a;
-  --accent-hover: #e58437;
-  --accent-soft: #3a2a1a;
+  --accent: #4a90e2;
+  --accent-hover: #6aa5ee;
+  --accent-soft: #1a2a45;
   --good: #5fb87a;
   --good-soft: #1e3a28;
   --warn: #d9a441;
@@ -28,6 +28,10 @@
   --btn-hover: #2f3540;
   --btn-border-hover: #3b414c;
   --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Table typography */
+  --table-font-size: 16px;
+  --table-head-font-size: 12px;
 
   /* Pico CSS overrides so the CDN stylesheet follows the theme */
   --pico-background-color: var(--bg);
