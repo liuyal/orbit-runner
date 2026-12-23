@@ -20,7 +20,7 @@ export class App {
   private static readonly SIDEBAR_KEY = 'sidebar-collapsed';
 
   protected readonly title = signal('orbit');
-  protected readonly sidebarCollapsed = signal(localStorage.getItem(App.SIDEBAR_KEY) === 'true');
+  protected readonly sidebarCollapsed = signal(localStorage.getItem(App.SIDEBAR_KEY) !== 'false');
 
   protected toggleSidebar(): void {
     const collapsed = !this.sidebarCollapsed();
