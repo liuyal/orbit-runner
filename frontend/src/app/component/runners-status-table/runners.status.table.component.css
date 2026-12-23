@@ -5,7 +5,10 @@
 .table-wrapper {
   overflow: auto;
   width: 100%;
-  max-height: calc(80vh - 10px);
+  max-height: calc(100vh - 160px);
+  background-color: var(--bg-raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
 }
 
 /* ========================= */
@@ -15,43 +18,48 @@
 .runners-table {
   width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 /* ========================= */
 /*      Table Header         */
 /* ========================= */
 
-.runners-table .mat-mdc-header-row th {
+.runners-table .mat-mdc-header-row {
+  height: 40px;
+}
+
+.runners-table th {
   position: sticky;
   top: 0;
   z-index: 50;
+  padding: 0 16px;
+  text-align: left;
+  font-size: var(--table-head-font-size);
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background-color: var(--bg-raised);
+  border-bottom: 1px solid var(--line);
 }
 
-/* ========================= */
-/*      Table Header Cell    */
-/* ========================= */
-
-.runners-table th {
-  padding: 5px;
+.runners-table th:nth-child(n + 3),
+.runners-table td:nth-child(n + 3) {
   text-align: center;
-  font-size: 15px;
-  color: #deedff;
-  text-transform: uppercase;
-  width: auto;
-  background: #1e1e1e;
 }
 
 /* ========================= */
 /*      Table Body Rows      */
 /* ========================= */
 
-.runners-table .mat-mdc-row {
-  border: 1px solid #1e1e1e;
+.runners-table .mat-mdc-row:hover td {
+  background-color: var(--bg-hover);
 }
 
-.runners-table .mat-mdc-row:hover td {
-  background-color: #181818;
+.runners-table tbody tr:last-child td {
+  border-bottom: none;
 }
 
 /* ========================= */
@@ -59,41 +67,25 @@
 /* ========================= */
 
 .runners-table td {
-  padding: 12px;
-  font-size: 16px;
-  color: #ffffff;
-  text-align: center;
-  width: auto;
-  background-color: #13171f;
+  padding: 0 16px;
+  height: 48px;
+  font-size: var(--table-font-size);
+  color: var(--text);
+  text-align: left;
+  vertical-align: middle;
+  background-color: var(--bg-raised);
+  border-bottom: 1px solid var(--line-soft);
   white-space: normal;
   word-break: break-word;
 }
 
-/* ========================= */
-/*   Light Theme (System)    */
-/* ========================= */
+.runners-table td:first-child {
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--mono);
+}
 
-@media (prefers-color-scheme: light) {
-  .table-wrapper {
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-  }
-
-  .runners-table th {
-    background-color: #f7f7f7;
-    color: #000;
-  }
-
-  .runners-table .mat-mdc-row {
-    border: 1px solid #e5e7eb;
-  }
-
-  .runners-table .mat-mdc-row:hover td {
-    background-color: #f9fafb;
-  }
-
-  .runners-table td {
-    background-color: #ffffff;
-    color: #000;
-  }
+.runners-table td:nth-child(2),
+.runners-table td:nth-child(5) {
+  color: var(--text-dim);
 }

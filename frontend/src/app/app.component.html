@@ -1,10 +1,11 @@
-<!-- app.html -->
-<header></header>
+<app-navbar></app-navbar>
 
-<main>
-  <!-- The router-outlet is where the routed components will be rendered -->
-  <router-outlet></router-outlet>
-</main>
+<div class="layout" [class.is-collapsed]="sidebarCollapsed()">
+  <app-sidebar [collapsed]="sidebarCollapsed()" (toggle)="toggleSidebar()"></app-sidebar>
 
-<!-- Footer Component -->
+  <main>
+    <router-outlet></router-outlet>
+  </main>
+</div>
+
 <app-footer></app-footer>
