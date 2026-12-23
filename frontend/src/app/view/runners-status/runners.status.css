@@ -2,10 +2,10 @@
 /*      Layout & Container   */
 /* ========================= */
 
+:host {
+  display: block;
+}
+
 .runners-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-content: center;
-  padding: 5vh 10vh;
+  padding: 20px;
 }

@@ -1,6 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NavbarComponent } from '../../component/navbar/navbar';
 import { RunnersStatusTableComponent } from '../../component/runners-status-table/runners.status.table.component';
 
 @Component({
@@ -8,7 +7,6 @@ import { RunnersStatusTableComponent } from '../../component/runners-status-tabl
   standalone: true,
   imports: [
     CommonModule,
-    NavbarComponent,
     RunnersStatusTableComponent
   ],
   styleUrls: ['./runners.status.css'],

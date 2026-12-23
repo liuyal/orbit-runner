@@ -3,11 +3,11 @@
 /* ========================= */
 
 .url-link {
-  color: #60a5fa;
+  color: var(--info);
   text-decoration: none;
 }
 
 .url-link:hover {
-  color: #4296fd;
+  color: var(--accent-hover);
   text-decoration: underline;
 }
