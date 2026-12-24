@@ -58,6 +58,11 @@
   line-height: 1.4;
 }
 
+.btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .btn.btn-primary,
 .btn.btn-primary:hover {
   color: var(--bg);

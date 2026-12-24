@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, AfterViewInit, OnDestroy, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
-import { RunnersStatusService, RunnerStatus } from '../../services/runners.status.service';
+import { RunnersStatusService, RunnerStatus } from '../../services/status.service';
 import { AutoRefreshService } from '../../services/auto-refresh.service';
 import { Subscription } from 'rxjs/internal/Subscription';
 import { interval } from 'rxjs/internal/observable/interval';
@@ -11,7 +11,7 @@ import { UrlLinkComponent } from '../url-link/url.link';
 import { StatusBadgeComponent } from '../status-badge/status.badge.component';
 
 @Component({
-  selector: 'app-runners-status-table',
+  selector: 'app-status-table',
   standalone: true,
   imports: [
     MatTableModule,
@@ -21,12 +21,12 @@ import { StatusBadgeComponent } from '../status-badge/status.badge.component';
     UrlLinkComponent,
     StatusBadgeComponent
   ],
-  styleUrls: ['./runners.status.table.component.css'],
+  styleUrls: ['./status.table.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  templateUrl: './runners.status.table.component.html'
+  templateUrl: './status.table.component.html'
 })
 
-export class RunnersStatusTableComponent implements OnInit, AfterViewInit, OnDestroy {
+export class StatusTableComponent implements OnInit, AfterViewInit, OnDestroy {
   cdr = inject(ChangeDetectorRef);
   private static readonly AUTO_REFRESH_INTERVAL_MS = 60 * 1000;
   private refreshSubscription?: Subscription;
@@ -67,7 +67,7 @@ export class RunnersStatusTableComponent implements OnInit, AfterViewInit, OnDes
 
   private startAutoRefresh(): void {
     if (!this.refreshSubscription) {
-      this.refreshSubscription = interval(RunnersStatusTableComponent.AUTO_REFRESH_INTERVAL_MS).subscribe(() => {
+      this.refreshSubscription = interval(StatusTableComponent.AUTO_REFRESH_INTERVAL_MS).subscribe(() => {
         this.loadRunners();
         this.cdr.markForCheck();
       });
@@ -95,7 +95,7 @@ export class RunnersStatusTableComponent implements OnInit, AfterViewInit, OnDes
 
   ngOnDestroy(): void {
     this.stopAutoRefresh();
-    
+
   }
 }
 

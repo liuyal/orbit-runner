@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, inject, signal, computed, DestroyRef, input, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timer, switchMap, catchError, of } from 'rxjs';
-import { RunnersStatusService, RunnerStatus } from '../../services/runners.status.service';
+import { RunnersStatusService, RunnerStatus } from '../../services/status.service';
 
 @Component({
   selector: 'app-sidebar',

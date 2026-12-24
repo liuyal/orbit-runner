@@ -1,0 +1,135 @@
+<div class="dashboard">
+    @if (!data() && failed()) {
+    <app-error-state error="Failed to load dashboard data"></app-error-state>
+    } @else if (!data()) {
+    <app-loader [active]="true" [delay]="500"></app-loader>
+    } @else if (runners().length === 0) {
+    <app-empty-state message="No Runner Statistics Yet"></app-empty-state>
+    } @else {
+    <div class="toolbar">
+        <div class="tabs" role="tablist">
+            <button type="button" role="tab" class="btn btn-small" [class.active]="tab() === 'overview'"
+                [attr.aria-selected]="tab() === 'overview'" (click)="tab.set('overview')">
+                Overview
+            </button>
+            <button type="button" role="tab" class="btn btn-small" [class.active]="tab() === 'jobs'"
+                [attr.aria-selected]="tab() === 'jobs'" (click)="tab.set('jobs')">
+                Job Type Utilization
+            </button>
+        </div>
+        <span class="eyebrow">All recorded history</span>
+        @if (failed()) {
+        <span class="stale">Refresh failed, showing earlier data</span>
+        }
+        <div class="actions">
+            <label class="sort">
+                Sort
+                <select [value]="sort()" (change)="setSort($any($event.target).value)">
+                    <option value="name">By Name</option>
+                    <option value="lowest">Lowest First</option>
+                    <option value="highest">Highest First</option>
+                </select>
+            </label>
+            <button type="button" class="btn btn-small" title="Refresh data" aria-label="Refresh data"
+                [disabled]="refreshing()" (click)="refresh()">
+                <i class="fa-solid fa-rotate-right" [class.fa-spin]="refreshing()" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+
+    @if (tab() === 'overview') {
+    <div class="tiles">
+        <div class="section tile">
+            <span class="eyebrow">Availability</span>
+            <strong>{{ summary().availability.toFixed(1) }}%</strong>
+        </div>
+        <div class="section tile">
+            <span class="eyebrow">Utilization</span>
+            <strong>{{ summary().utilization.toFixed(1) }}%</strong>
+        </div>
+        <div class="section tile">
+            <span class="eyebrow">Total Running Hours</span>
+            <strong>{{ summary().hours.toFixed(0) }}</strong>
+        </div>
+        <div class="section tile">
+            <span class="eyebrow">Online Now</span>
+            <strong>{{ summary().onlineNow }} / {{ summary().total }}</strong>
+        </div>
+    </div>
+
+    <div class="grid">
+        <section class="section card">
+            <div class="section-head">
+                <h3>Fleet utilization</h3>
+                <label class="toggle">
+                    <input type="checkbox" role="switch" [checked]="showFleetHours()"
+                        (change)="showFleetHours.set($any($event.target).checked)">
+                    Show Hours
+                </label>
+            </div>
+            <div class="card-body">
+                <app-chart [option]="fleetOption()"></app-chart>
+            </div>
+        </section>
+
+        <section class="section card">
+            <div class="section-head">
+                <h3>Utilization by designation</h3>
+                <label class="toggle">
+                    <input type="checkbox" role="switch" [checked]="showDesignationHours()"
+                        (change)="showDesignationHours.set($any($event.target).checked)">
+                    Show Hours
+                </label>
+            </div>
+            <div class="card-body">
+                <app-chart [option]="designationOption()" [minHeight]="designationHeight()"></app-chart>
+            </div>
+        </section>
+
+        <section class="section card">
+            <div class="section-head">
+                <h3>Online vs offline</h3>
+                <label class="toggle">
+                    <input type="checkbox" role="switch" [checked]="showOnlineHours()"
+                        (change)="showOnlineHours.set($any($event.target).checked)">
+                    Show Hours
+                </label>
+            </div>
+            <div class="card-body">
+                <app-chart [option]="onlineOption()" [minHeight]="rowsHeight()"></app-chart>
+            </div>
+        </section>
+
+        <section class="section card">
+            <div class="section-head">
+                <h3>Busy vs idle</h3>
+                <label class="toggle">
+                    <input type="checkbox" role="switch" [checked]="showBusyHours()"
+                        (change)="showBusyHours.set($any($event.target).checked)">
+                    Show Hours
+                </label>
+            </div>
+            <div class="card-body">
+                <app-chart [option]="busyOption()" [minHeight]="rowsHeight()"></app-chart>
+            </div>
+        </section>
+    </div>
+    } @else {
+    <section class="section card jobs">
+        <div class="section-head">
+            <h3>Job type utilization</h3>
+            <label class="toggle">
+                <input type="checkbox" role="switch" [checked]="showHours()"
+                    (change)="showHours.set($any($event.target).checked)">
+                Show Hours
+            </label>
+        </div>
+        <div class="card-body">
+            <app-chart [option]="jobOption()" [minHeight]="rowsHeight()"></app-chart>
+        </div>
+    </section>
+    }
+
+    <p class="footnote"> </p>
+    }
+</div>

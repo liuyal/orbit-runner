@@ -26,8 +26,11 @@ from backend.app.app_def import (
     DB_COLLECTION_RUNNERS_STATS_HISTORIC,
     DB_COLLECTION_RUNNERS_STATS_ONLINE,
     DB_COLLECTION_RUNNERS_STATS_BUSY,
-    DB_COLLECTION_RUNNERS_STATS_JOB
+    DB_COLLECTION_RUNNERS_STATS_JOB,
+    DB_COLLECTION_RUNNERS_STATS_LEADERBOARD,
+    DB_COLLECTION_RUNNERS_STATS_UTILIZATION
 )
+from backend.app.cache import cache_get, cache_set
 from backend.models.runner import Runner
 
 router = APIRouter()
@@ -40,6 +43,8 @@ DB_COLLECTION_RUNNERS_STATS_DISTINCT = DB_COLLECTION_RUNNERS_STATS_DISTINCT.name
 DB_COLLECTION_RUNNERS_STATS_ONLINE = DB_COLLECTION_RUNNERS_STATS_ONLINE.name
 DB_COLLECTION_RUNNERS_STATS_BUSY = DB_COLLECTION_RUNNERS_STATS_BUSY.name
 DB_COLLECTION_RUNNERS_STATS_JOB = DB_COLLECTION_RUNNERS_STATS_JOB.name
+DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DB_COLLECTION_RUNNERS_STATS_LEADERBOARD.name
+DB_COLLECTION_RUNNERS_STATS_UTILIZATION = DB_COLLECTION_RUNNERS_STATS_UTILIZATION.name
 
 # #################################################################
 #                        Helper Functions
@@ -182,6 +187,35 @@ async def get_distinct_runners(request: Request):
     )
 
     return runners
+
+
+@router.get(f"/api/{API_VERSION}/runner/designations",
+            tags=["runners"],
+            response_model=dict[str, str],
+            status_code=status.HTTP_200_OK)
+async def get_runners_designations(request: Request):
+    """ Get the most recently recorded designation of each runner. """
+
+    designations = cache_get("runners:designations")
+
+    if designations is None:
+        records = await request.app.state.mdb.aggregate(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {
+                    "_id": {"name": "$name", "designation": "$designation"},
+                    "last": {"$max": "$queried_ts"}
+                }},
+                {"$sort": {"last": 1}},
+                {"$group": {"_id": "$_id.name", "designation": {"$last": "$_id.designation"}}}
+            ]
+        )
+
+        designations = {r["_id"]: r["designation"] or "-" for r in records}
+        cache_set("runners:designations", designations)
+
+    return designations
 
 
 # #################################################################
@@ -424,6 +458,95 @@ async def get_runners_job_stats_by_name(request: Request, name: str):
     )
 
     return runner_job_stats
+
+
+# #################################################################
+#                          Utilization STATS
+# #################################################################
+
+
+@router.post(f"/api/{API_VERSION}/runner/utilization-stats/calculate",
+             tags=["runners"],
+             status_code=status.HTTP_202_ACCEPTED)
+async def calculate_runners_utilization_stats(request: Request):
+    """ Rebuild the utilization by designation counters from history in the background (backfill or repair).
+        Counters are normally maintained incrementally as records are saved.
+        Sums each runner's reso/test/idle job counters (job stats) per designation.
+    """
+
+    async def _rebuild_utilization_stats(db):
+        runner_designations = await db.aggregate(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_HISTORIC,
+            [
+                {"$group": {
+                    "_id": {"name": "$name", "designation": "$designation"},
+                    "last": {"$max": "$queried_ts"}
+                }},
+                {"$sort": {"last": 1}},
+                {"$group": {"_id": "$_id.name", "designation": {"$last": "$_id.designation"}}}
+            ]
+        )
+        designations = {r["_id"]: r["designation"] or "-" for r in runner_designations}
+
+        job_stats = await db.find(DB_NAME_RUNNERS, DB_COLLECTION_RUNNERS_STATS_JOB, {})
+
+        totals: dict[str, dict] = {}
+        for stat in job_stats:
+            designation = designations.get(stat["name"], "-")
+            entry = totals.setdefault(
+                designation,
+                {"designation": designation, "total": 0, "reso": 0, "test": 0, "idle": 0}
+            )
+            for field in ("total", "reso", "test", "idle"):
+                entry[field] += stat.get(field, 0)
+
+        await db.upsert_each(
+            DB_NAME_RUNNERS,
+            DB_COLLECTION_RUNNERS_STATS_UTILIZATION,
+            "designation",
+            list(totals.values())
+        )
+
+    return _start_rebuild("utilization", _rebuild_utilization_stats, request.app.state.mdb)
+
+
+@router.get(f"/api/{API_VERSION}/runner/utilization-stats",
+            tags=["runners"],
+            response_model=list,
+            status_code=status.HTTP_200_OK)
+async def get_runners_utilization_stats(request: Request):
+    """ Get the utilization stats of all runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_busy_stats from database
+    runner_utilization_stats = await db.find(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_UTILIZATION,
+        {}
+    )
+
+    return runner_utilization_stats
+
+
+@router.get(f"/api/{API_VERSION}/runner/utilization-stats/{{designation}}",
+            tags=["runners"],
+            response_model=dict,
+            status_code=status.HTTP_200_OK)
+async def get_runners_utilization_stats_by_designation(request: Request, designation: str):
+    """ Get the utilization stats of a runner. """
+
+    db = request.app.state.mdb
+
+    # Retrieve runner_utilization_stats from database
+    runner_utilization_stats = await db.find_one(
+        DB_NAME_RUNNERS,
+        DB_COLLECTION_RUNNERS_STATS_UTILIZATION,
+        {"designation": designation}
+    )
+
+    return runner_utilization_stats
 
 
 # #################################################################
