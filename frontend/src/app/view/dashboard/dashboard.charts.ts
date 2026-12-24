@@ -77,18 +77,29 @@ export function stackedBarOption(
   };
 }
 
+/** Slices are labelled with their share, or with their value when the unit is hours */
 export function donutOption(
-  slices: { name: string; value: number; color: string }[]
+  slices: { name: string; value: number; color: string }[],
+  unit: '%' | 'h'
 ): EChartsCoreOption {
+  const hours = ({ value }: { value: number }) => `${value.toFixed(1)}h`;
+
   return {
     ...baseOption(),
-    tooltip: { ...tooltipStyle(), trigger: 'item', formatter: '{b}: {d}%' },
+    tooltip: {
+      ...tooltipStyle(),
+      trigger: 'item',
+      formatter:
+        unit === 'h'
+          ? (slice: { name: string; value: number }) => `${slice.name}: ${hours(slice)}`
+          : '{b}: {d}%'
+    },
     series: [
       {
         type: 'pie',
         radius: ['45%', '70%'],
         center: ['50%', '56%'],
-        label: { color: themeColor('--text'), formatter: '{d}%' },
+        label: { color: themeColor('--text'), formatter: unit === 'h' ? hours : '{d}%' },
         data: slices.map(({ name, value, color }) => ({ name, value, itemStyle: { color } }))
       }
     ]

@@ -23,6 +23,14 @@ export interface JobStats {
     test: number;
 }
 
+export interface UtilizationStats {
+    designation: string;
+    total: number;
+    idle: number;
+    reso: number;
+    test: number;
+}
+
 @Injectable({
     providedIn: 'root'
 })
@@ -30,11 +38,6 @@ export interface JobStats {
 export class RunnersStatsService {
     private http = inject(HttpClient);
     private apiUrl = environment.host + '/api/' + environment.apiVersion + '/runner';
-
-    /** Last recorded designation of every runner, keyed by runner name */
-    getDesignations(): Observable<Record<string, string>> {
-        return this.http.get<Record<string, string>>(`${this.apiUrl}/designations`);
-    }
 
     getOnlineStats(): Observable<OnlineStats[]> {
         return this.http.get<OnlineStats[]>(`${this.apiUrl}/online-stats`);
@@ -46,5 +49,10 @@ export class RunnersStatsService {
 
     getJobStats(): Observable<JobStats[]> {
         return this.http.get<JobStats[]>(`${this.apiUrl}/job-stats`);
+    }
+
+    /** Job counters already totalled per designation */
+    getUtilizationStats(): Observable<UtilizationStats[]> {
+        return this.http.get<UtilizationStats[]>(`${this.apiUrl}/utilization-stats`);
     }
 }

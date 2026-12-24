@@ -8,7 +8,7 @@ import { Dashboard } from './dashboard';
 describe('Dashboard', () => {
   const getRunners = vi.fn();
   const getOnlineStats = vi.fn();
-  const getDesignations = vi.fn();
+  const getUtilizationStats = vi.fn();
 
   function create(): Dashboard {
     TestBed.configureTestingModule({
@@ -17,10 +17,10 @@ describe('Dashboard', () => {
         {
           provide: RunnersStatsService,
           useValue: {
-            getDesignations,
             getOnlineStats,
             getBusyStats: () => of([]),
-            getJobStats: () => of([])
+            getJobStats: () => of([]),
+            getUtilizationStats
           }
         }
       ]
@@ -31,7 +31,7 @@ describe('Dashboard', () => {
   beforeEach(() => {
     getRunners.mockReset().mockReturnValue(of([]));
     getOnlineStats.mockReset().mockReturnValue(of([]));
-    getDesignations.mockReset().mockReturnValue(of({ a: 'lab' }));
+    getUtilizationStats.mockReset().mockReturnValue(of([]));
   });
 
   it('loads once, then only on refresh', () => {
@@ -42,7 +42,7 @@ describe('Dashboard', () => {
 
     dashboard.refresh();
     expect(getRunners).toHaveBeenCalledTimes(2);
-    expect(getDesignations).toHaveBeenCalledTimes(2);
+    expect(getUtilizationStats).toHaveBeenCalledTimes(2);
     expect(dashboard.refreshing()).toBe(false);
     vi.useRealTimers();
   });
@@ -58,15 +58,15 @@ describe('Dashboard', () => {
     expect(values()).toEqual([[3], [1]]);
   });
 
-  it('keeps earlier designations when a refresh fails', () => {
+  it('keeps earlier data when a refresh fails', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const dashboard = create();
+    const loaded = dashboard.data();
 
-    getRunners.mockReturnValue(throwError(() => new Error('down')));
-    getDesignations.mockReturnValue(throwError(() => new Error('down')));
+    getUtilizationStats.mockReturnValue(throwError(() => new Error('down')));
     dashboard.refresh();
 
-    expect(dashboard.designations()).toEqual({ a: 'lab' });
+    expect(dashboard.data()).toBe(loaded);
     expect(dashboard.failed()).toBe(true);
     expect(dashboard.refreshing()).toBe(false);
   });

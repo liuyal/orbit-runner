@@ -2,14 +2,16 @@ import { Component, ChangeDetectionStrategy, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, forkJoin, of, startWith, switchMap } from 'rxjs';
 import { RunnersStatusService, RunnerStatus } from '../../services/status.service';
-import { BusyStats, JobStats, OnlineStats, RunnersStatsService } from '../../services/stats.service';
+import {
+  BusyStats, JobStats, OnlineStats, RunnersStatsService, UtilizationStats
+} from '../../services/stats.service';
 import { ChartComponent } from '../../component/chart/chart.component';
 import { LoaderComponent } from '../../component/loader/loader.component';
 import { ErrorStateComponent } from '../../component/error-state/error.state.component';
 import { EmptyStateComponent } from '../../component/empty-state/empty.state.component';
 import { donutOption, stackedBarOption, themeColor } from './dashboard.charts';
 import {
-  JobCounts, RunnerUsage, SortMode, groupByDesignation, mergeStats, percent, sortRows, sumJobs, toHours
+  JobCounts, RunnerUsage, SortMode, designationRows, mergeStats, percent, sortRows, sumJobs, toHours
 } from './dashboard.data';
 
 interface DashboardData {
@@ -17,6 +19,7 @@ interface DashboardData {
   online: OnlineStats[];
   busy: BusyStats[];
   job: JobStats[];
+  utilization: UtilizationStats[];
 }
 
 @Component({
@@ -33,8 +36,6 @@ export class Dashboard {
   private refresh$ = new Subject<void>();
 
   data = signal<DashboardData | null>(null);
-  /** Null while loading */
-  designations = signal<Record<string, string> | null>(null);
   failed = signal(false);
   
   /** True while a manual refresh is in flight */
@@ -45,10 +46,11 @@ export class Dashboard {
   showOnlineHours = signal(false);
   showBusyHours = signal(false);
   showDesignationHours = signal(false);
+  showFleetHours = signal(false);
 
   runners = computed(() => {
-    const { status, online, busy, job } = this.data()!;
-    return mergeStats(status, online, busy, job, this.designations() ?? {});
+    const { online, busy, job } = this.data()!;
+    return mergeStats(online, busy, job);
   });
 
   summary = computed(() => {
@@ -96,22 +98,28 @@ export class Dashboard {
     return this.jobBars(rows, hours);
   });
 
+  private designations = computed(() => designationRows(this.data()!.utilization));
+
   designationOption = computed(() =>
-    this.jobBars(groupByDesignation(this.runners()), this.showDesignationHours())
+    this.jobBars(this.designations(), this.showDesignationHours())
   );
 
-  designationHeight = computed(() =>
-    Math.max(200, groupByDesignation(this.runners()).length * 24 + 70)
-  );
+  designationHeight = computed(() => Math.max(200, this.designations().length * 24 + 70));
 
   fleetOption = computed(() => {
     const jobs = sumJobs(this.runners());
+    const hours = this.showFleetHours();
+    const value = (samples: number) => (hours ? toHours(samples) : samples);
 
-    return donutOption([
-      { name: 'Reservations', value: jobs.reso, color: themeColor('--warn') },
-      { name: 'Testing', value: jobs.test, color: themeColor('--accent') },
-      { name: 'Idle', value: jobs.idle, color: themeColor('--btn-border-hover') }
-    ]);
+    const slices = [
+      { name: 'Reservations', value: value(jobs.reso), color: themeColor('--warn') },
+      { name: 'Testing', value: value(jobs.test), color: themeColor('--accent') }
+    ];
+    if (!hours) {
+      slices.push({ name: 'Idle', value: jobs.idle, color: themeColor('--btn-border-hover') });
+    }
+
+    return donutOption(slices, hours ? 'h' : '%');
   });
 
   constructor() {
@@ -121,28 +129,12 @@ export class Dashboard {
       .pipe(
         startWith(undefined),
         switchMap(() =>
-          this.statsService.getDesignations().pipe(
-            catchError((error) => {
-              console.error('Error fetching runner designations:', error);
-              return of(null);
-            })
-          )
-        ),
-        takeUntilDestroyed(destroyRef)
-      )
-      .subscribe((designations) =>
-        this.designations.set(designations ?? this.designations() ?? {})
-      );
-
-    this.refresh$
-      .pipe(
-        startWith(undefined),
-        switchMap(() =>
           forkJoin({
             status: this.statusService.getRunners(),
             online: this.statsService.getOnlineStats(),
             busy: this.statsService.getBusyStats(),
-            job: this.statsService.getJobStats()
+            job: this.statsService.getJobStats(),
+            utilization: this.statsService.getUtilizationStats()
           }).pipe(
             catchError((error) => {
               console.error('Error fetching dashboard data:', error);

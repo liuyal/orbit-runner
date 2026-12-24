@@ -1,5 +1,4 @@
-import { RunnerStatus } from '../../services/status.service';
-import { BusyStats, JobStats, OnlineStats } from '../../services/stats.service';
+import { BusyStats, JobStats, OnlineStats, UtilizationStats } from '../../services/stats.service';
 
 // The backend records one sample per runner per query cycle (API_QUERY_INTERVAL)
 export const SAMPLE_SECONDS = 60;
@@ -15,7 +14,6 @@ export interface JobCounts {
 
 export interface RunnerUsage {
     name: string;
-    designation: string;
     online: { count: number; total: number };
     busy: { count: number; total: number };
     job: JobCounts;
@@ -30,17 +28,10 @@ export function toHours(samples: number): number {
 }
 
 export function mergeStats(
-    status: RunnerStatus[],
     online: OnlineStats[],
     busy: BusyStats[],
-    job: JobStats[],
-    recorded: Record<string, string> = {}
+    job: JobStats[]
 ): RunnerUsage[] {
-    // Current status wins; recorded history covers runners GitHub no longer reports
-    const designations = new Map([
-        ...Object.entries(recorded),
-        ...status.map((r) => [r.name, r.designation] as const)
-    ]);
     const onlineByName = new Map(online.map((s) => [s.name, s]));
     const busyByName = new Map(busy.map((s) => [s.name, s]));
     const jobByName = new Map(job.map((s) => [s.name, s]));
@@ -52,7 +43,6 @@ export function mergeStats(
         const j = jobByName.get(name);
         return {
             name,
-            designation: designations.get(name) ?? '-',
             online: { count: o?.online ?? 0, total: o?.total ?? 0 },
             busy: { count: b?.busy ?? 0, total: b?.total ?? 0 },
             job: { total: j?.total ?? 0, reso: j?.reso ?? 0, test: j?.test ?? 0, idle: j?.idle ?? 0 }
@@ -72,15 +62,13 @@ export function sumJobs(runners: RunnerUsage[]): JobCounts {
     );
 }
 
-export function groupByDesignation(runners: RunnerUsage[]): { name: string; job: JobCounts }[] {
-    const groups = new Map<string, RunnerUsage[]>();
-    for (const runner of runners) {
-        const key = runner.designation === '-' ? 'Unassigned' : runner.designation;
-        groups.set(key, [...(groups.get(key) ?? []), runner]);
-    }
-    return [...groups]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, members]) => ({ name, job: sumJobs(members) }));
+export function designationRows(stats: UtilizationStats[]): { name: string; job: JobCounts }[] {
+    return stats
+        .map(({ designation, total, reso, test, idle }) => ({
+            name: designation === '-' ? 'Unassigned' : designation,
+            job: { total, reso, test, idle }
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function sortRows<T extends { name: string }>(

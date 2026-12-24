@@ -14,7 +14,7 @@
             </button>
             <button type="button" role="tab" class="btn btn-small" [class.active]="tab() === 'jobs'"
                 [attr.aria-selected]="tab() === 'jobs'" (click)="tab.set('jobs')">
-                Job type utilization
+                Job Type Utilization
             </button>
         </div>
         <span class="eyebrow">All recorded history</span>
@@ -59,7 +59,14 @@
 
     <div class="grid">
         <section class="section card">
-            <h3>Fleet utilization</h3>
+            <div class="section-head">
+                <h3>Fleet utilization</h3>
+                <label class="toggle">
+                    <input type="checkbox" role="switch" [checked]="showFleetHours()"
+                        (change)="showFleetHours.set($any($event.target).checked)">
+                    Show Hours
+                </label>
+            </div>
             <div class="card-body">
                 <app-chart [option]="fleetOption()"></app-chart>
             </div>
@@ -75,11 +82,7 @@
                 </label>
             </div>
             <div class="card-body">
-                @if (designations()) {
                 <app-chart [option]="designationOption()" [minHeight]="designationHeight()"></app-chart>
-                } @else {
-                <p class="eyebrow">Loading designations…</p>
-                }
             </div>
         </section>
 
@@ -118,7 +121,7 @@
             <label class="toggle">
                 <input type="checkbox" role="switch" [checked]="showHours()"
                     (change)="showHours.set($any($event.target).checked)">
-                Show Reservation + Testing Hours
+                Show Hours
             </label>
         </div>
         <div class="card-body">

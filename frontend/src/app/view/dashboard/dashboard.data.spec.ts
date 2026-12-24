@@ -1,11 +1,7 @@
-import { groupByDesignation, mergeStats, percent, sortRows } from './dashboard.data';
+import { designationRows, mergeStats, percent, sortRows } from './dashboard.data';
 
 describe('dashboard data', () => {
     const runners = mergeStats(
-        [
-            { name: 'runner-2', designation: 'A' },
-            { name: 'runner-10', designation: 'A' }
-        ] as never,
         [{ name: 'runner-2', total: 10, online: 5 }],
         [{ name: 'runner-10', total: 4, busy: 1 }],
         [
@@ -18,27 +14,16 @@ describe('dashboard data', () => {
     it('keeps runners that are missing from some sources', () => {
         const retired = runners.find((r) => r.name === 'retired')!;
 
-        expect(retired.designation).toBe('-');
         expect(percent(retired.online.count, retired.online.total)).toBe(0);
     });
 
-    it('uses recorded designations for runners without a current status', () => {
-        const merged = mergeStats(
-            [{ name: 'live', designation: 'B' }] as never,
-            [
-                { name: 'live', total: 1, online: 1 },
-                { name: 'gone', total: 1, online: 0 }
-            ],
-            [],
-            [],
-            { live: 'A', gone: 'C' }
-        );
+    it('labels and sorts designation rows', () => {
+        const rows = designationRows([
+            { designation: '-', total: 2, reso: 0, test: 0, idle: 2 },
+            { designation: 'A', total: 20, reso: 2, test: 4, idle: 14 }
+        ]);
 
-        expect(merged.map((r) => r.designation)).toEqual(['B', 'C']);
-    });
-
-    it('totals job counts per designation', () => {
-        expect(groupByDesignation(runners)).toEqual([
+        expect(rows).toEqual([
             { name: 'A', job: { total: 20, reso: 2, test: 4, idle: 14 } },
             { name: 'Unassigned', job: { total: 2, reso: 0, test: 0, idle: 2 } }
         ]);
