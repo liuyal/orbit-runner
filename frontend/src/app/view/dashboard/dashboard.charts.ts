@@ -37,15 +37,18 @@ export function stackedBarOption(
 
   return {
     ...baseOption(),
-    grid: { top: 36, left: 8, right: unit === 'h' ? 64 : 24, bottom: 8 },
+    grid: { top: 52, left: 8, right: unit === 'h' ? 64 : 24, bottom: 8 },
     tooltip: {
       ...tooltipStyle(),
+      confine: true,
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       valueFormatter: (value: number) => `${value.toFixed(1)}${unit}`
     },
     xAxis: {
       type: 'value',
+      // At the top so the scale is visible before a tall chart is scrolled
+      position: 'top',
       max: unit === '%' ? 100 : null,
       axisLabel: { formatter: `{value}${unit}` },
       splitLine: { lineStyle: { color: themeColor('--line-soft') } }

@@ -12,13 +12,14 @@ echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponen
   selector: 'app-chart',
   standalone: true,
   template: '',
-  styles: ':host { display: block; width: 100%; }',
+  styles: ':host { display: block; width: 100%; height: 100%; }',
   changeDetection: ChangeDetectionStrategy.Eager,
-  host: { '[style.height.px]': 'height()' }
+  host: { '[style.min-height.px]': 'minHeight()' }
 })
 export class ChartComponent {
   option = input.required<echarts.EChartsCoreOption>();
-  height = input(300);
+  /** The chart fills its container, growing past it (so the container scrolls) below this height */
+  minHeight = input(160);
 
   private chart = signal<echarts.ECharts | undefined>(undefined);
 

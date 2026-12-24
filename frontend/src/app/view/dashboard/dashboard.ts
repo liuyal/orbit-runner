@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, of, switchMap, timer } from 'rxjs';
+import { Subject, catchError, forkJoin, of, startWith, switchMap } from 'rxjs';
 import { RunnersStatusService, RunnerStatus } from '../../services/status.service';
 import { BusyStats, JobStats, OnlineStats, RunnersStatsService } from '../../services/stats.service';
 import { ChartComponent } from '../../component/chart/chart.component';
@@ -28,17 +28,23 @@ interface DashboardData {
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class Dashboard {
-  private static readonly REFRESH_INTERVAL_MS = 60 * 1000;
-
   private statusService = inject(RunnersStatusService);
   private statsService = inject(RunnersStatsService);
+  private refresh$ = new Subject<void>();
 
   data = signal<DashboardData | null>(null);
   /** Null while loading */
   designations = signal<Record<string, string> | null>(null);
   failed = signal(false);
+  
+  /** True while a manual refresh is in flight */
+  refreshing = signal(false);
+  tab = signal<'overview' | 'jobs'>('overview');
   sort = signal<SortMode>('name');
   showHours = signal(false);
+  showOnlineHours = signal(false);
+  showBusyHours = signal(false);
+  showDesignationHours = signal(false);
 
   runners = computed(() => {
     const { status, online, busy, job } = this.data()!;
@@ -64,41 +70,23 @@ export class Dashboard {
   /** Chart height that gives every runner a readable row */
   rowsHeight = computed(() => Math.max(200, this.runners().length * 24 + 70));
 
-  onlineOption = computed(() => {
-    const rows = this.sorted((r) => percent(r.online.count, r.online.total));
-    const online = rows.map((r) => percent(r.online.count, r.online.total));
+  onlineOption = computed(() =>
+    this.splitBars(
+      (r) => r.online,
+      this.showOnlineHours(),
+      { name: 'Online', color: themeColor('--good') },
+      { name: 'Offline', color: themeColor('--bad') }
+    )
+  );
 
-    return stackedBarOption(
-      rows.map((r) => r.name),
-      [
-        { name: 'Online', color: themeColor('--good'), values: online },
-        {
-          name: 'Offline',
-          color: themeColor('--bad'),
-          values: rows.map((r, i) => (r.online.total ? 100 - online[i] : 0))
-        }
-      ],
-      '%'
-    );
-  });
-
-  busyOption = computed(() => {
-    const rows = this.sorted((r) => percent(r.busy.count, r.busy.total));
-    const busy = rows.map((r) => percent(r.busy.count, r.busy.total));
-
-    return stackedBarOption(
-      rows.map((r) => r.name),
-      [
-        { name: 'Busy', color: themeColor('--warn'), values: busy },
-        {
-          name: 'Idle',
-          color: themeColor('--btn-border-hover'),
-          values: rows.map((r, i) => (r.busy.total ? 100 - busy[i] : 0))
-        }
-      ],
-      '%'
-    );
-  });
+  busyOption = computed(() =>
+    this.splitBars(
+      (r) => r.busy,
+      this.showBusyHours(),
+      { name: 'Busy', color: themeColor('--warn') },
+      { name: 'Idle', color: themeColor('--btn-border-hover') }
+    )
+  );
 
   jobOption = computed(() => {
     const hours = this.showHours();
@@ -108,10 +96,12 @@ export class Dashboard {
     return this.jobBars(rows, hours);
   });
 
-  designationOption = computed(() => this.jobBars(groupByDesignation(this.runners()), false));
+  designationOption = computed(() =>
+    this.jobBars(groupByDesignation(this.runners()), this.showDesignationHours())
+  );
 
   designationHeight = computed(() =>
-    Math.max(260, groupByDesignation(this.runners()).length * 36 + 70)
+    Math.max(200, groupByDesignation(this.runners()).length * 24 + 70)
   );
 
   fleetOption = computed(() => {
@@ -127,20 +117,26 @@ export class Dashboard {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    // Designations rarely change and scan the history, so load them once rather than polling
-    this.statsService
-      .getDesignations()
+    this.refresh$
       .pipe(
-        catchError((error) => {
-          console.error('Error fetching runner designations:', error);
-          return of({});
-        }),
+        startWith(undefined),
+        switchMap(() =>
+          this.statsService.getDesignations().pipe(
+            catchError((error) => {
+              console.error('Error fetching runner designations:', error);
+              return of(null);
+            })
+          )
+        ),
         takeUntilDestroyed(destroyRef)
       )
-      .subscribe((designations) => this.designations.set(designations));
+      .subscribe((designations) =>
+        this.designations.set(designations ?? this.designations() ?? {})
+      );
 
-    timer(0, Dashboard.REFRESH_INTERVAL_MS)
+    this.refresh$
       .pipe(
+        startWith(undefined),
         switchMap(() =>
           forkJoin({
             status: this.statusService.getRunners(),
@@ -158,11 +154,17 @@ export class Dashboard {
       )
       .subscribe((response) => {
         this.failed.set(!response);
+        this.refreshing.set(false);
         if (response) {
           const status: RunnerStatus[] = Array.isArray(response.status) ? response.status : [];
           this.data.set({ ...response, status });
         }
       });
+  }
+
+  refresh(): void {
+    this.refreshing.set(true);
+    this.refresh$.next();
   }
 
   setSort(value: string): void {
@@ -171,6 +173,27 @@ export class Dashboard {
 
   private sorted(metric: (runner: RunnerUsage) => number): RunnerUsage[] {
     return sortRows(this.runners(), this.sort(), metric);
+  }
+
+  private splitBars(
+    stat: (runner: RunnerUsage) => { count: number; total: number },
+    hours: boolean,
+    matched: { name: string; color: string },
+    rest: { name: string; color: string }
+  ) {
+    const value = (count: number, total: number) =>
+      hours ? toHours(count) : percent(count, total);
+    const matchedValue = (r: RunnerUsage) => value(stat(r).count, stat(r).total);
+    const rows = this.sorted(matchedValue);
+
+    return stackedBarOption(
+      rows.map((r) => r.name),
+      [
+        { ...matched, values: rows.map(matchedValue) },
+        { ...rest, values: rows.map((r) => value(stat(r).total - stat(r).count, stat(r).total)) }
+      ],
+      hours ? 'h' : '%'
+    );
   }
 
   private jobBars(rows: { name: string; job: JobCounts }[], hours: boolean) {

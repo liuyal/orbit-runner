@@ -124,6 +124,9 @@ DB_COLLECTION_RUNNERS_STATS_ONLINE = DBCollection(
 DB_COLLECTION_RUNNERS_STATS_JOB = DBCollection(
     name="runners-stats-job"
 )
+DB_COLLECTION_RUNNERS_STATS_UTILIZATION = DBCollection(
+    name="runners-stats-utilization"
+)
 DB_COLLECTION_RUNNERS_STATS_LEADERBOARD = DBCollection(
     name="runners-stats-leaderboard"
 )
