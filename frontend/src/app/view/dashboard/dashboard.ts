@@ -129,13 +129,14 @@ export class Dashboard {
       .pipe(
         startWith(undefined),
         switchMap(() =>
-          forkJoin({
-            status: this.statusService.getRunners(),
-            online: this.statsService.getOnlineStats(),
-            busy: this.statsService.getBusyStats(),
-            job: this.statsService.getJobStats(),
-            utilization: this.statsService.getUtilizationStats()
-          }).pipe(
+          this.statsService.calculateStats().pipe(
+            switchMap(() => forkJoin({
+              status: this.statusService.getRunners(),
+              online: this.statsService.getOnlineStats(),
+              busy: this.statsService.getBusyStats(),
+              job: this.statsService.getJobStats(),
+              utilization: this.statsService.getUtilizationStats()
+            })),
             catchError((error) => {
               console.error('Error fetching dashboard data:', error);
               return of(null);

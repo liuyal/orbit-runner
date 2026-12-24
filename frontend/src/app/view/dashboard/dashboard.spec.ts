@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunnersStatsService } from '../../services/stats.service';
 import { RunnersStatusService } from '../../services/status.service';
@@ -7,6 +7,7 @@ import { Dashboard } from './dashboard';
 
 describe('Dashboard', () => {
   const getRunners = vi.fn();
+  const calculateStats = vi.fn();
   const getOnlineStats = vi.fn();
   const getUtilizationStats = vi.fn();
 
@@ -17,6 +18,7 @@ describe('Dashboard', () => {
         {
           provide: RunnersStatsService,
           useValue: {
+            calculateStats,
             getOnlineStats,
             getBusyStats: () => of([]),
             getJobStats: () => of([]),
@@ -30,6 +32,7 @@ describe('Dashboard', () => {
 
   beforeEach(() => {
     getRunners.mockReset().mockReturnValue(of([]));
+    calculateStats.mockReset().mockReturnValue(of([]));
     getOnlineStats.mockReset().mockReturnValue(of([]));
     getUtilizationStats.mockReset().mockReturnValue(of([]));
   });
@@ -39,12 +42,40 @@ describe('Dashboard', () => {
     const dashboard = create();
     vi.advanceTimersByTime(10 * 60_000);
     expect(getRunners).toHaveBeenCalledTimes(1);
+    expect(calculateStats).toHaveBeenCalledTimes(1);
 
     dashboard.refresh();
     expect(getRunners).toHaveBeenCalledTimes(2);
+    expect(calculateStats).toHaveBeenCalledTimes(2);
     expect(getUtilizationStats).toHaveBeenCalledTimes(2);
     expect(dashboard.refreshing()).toBe(false);
     vi.useRealTimers();
+  });
+
+  it('fetches dashboard data only after calculation requests are accepted', () => {
+    const calculation = new Subject<void[]>();
+    calculateStats.mockReturnValue(calculation);
+    const dashboard = create();
+
+    expect(getRunners).not.toHaveBeenCalled();
+    calculation.next([]);
+    calculation.complete();
+    expect(getRunners).toHaveBeenCalledTimes(1);
+    expect(dashboard.failed()).toBe(false);
+  });
+
+  it('reports calculation request failures without discarding earlier data', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dashboard = create();
+    const loaded = dashboard.data();
+    calculateStats.mockReturnValue(throwError(() => new Error('down')));
+
+    dashboard.refresh();
+
+    expect(getRunners).toHaveBeenCalledTimes(1);
+    expect(dashboard.data()).toBe(loaded);
+    expect(dashboard.failed()).toBe(true);
+    expect(dashboard.refreshing()).toBe(false);
   });
 
   it('switches the online chart between percent and hours', () => {

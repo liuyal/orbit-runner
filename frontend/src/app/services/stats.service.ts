@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface OnlineStats {
@@ -38,6 +38,15 @@ export interface UtilizationStats {
 export class RunnersStatsService {
     private http = inject(HttpClient);
     private apiUrl = environment.host + '/api/' + environment.apiVersion + '/runner';
+
+    calculateStats(): Observable<void[]> {
+        return forkJoin([
+            this.http.post<void>(`${this.apiUrl}/online-stats/calculate`, null),
+            this.http.post<void>(`${this.apiUrl}/busy-stats/calculate`, null),
+            this.http.post<void>(`${this.apiUrl}/job-stats/calculate`, null),
+            this.http.post<void>(`${this.apiUrl}/utilization-stats/calculate`, null)
+        ]);
+    }
 
     getOnlineStats(): Observable<OnlineStats[]> {
         return this.http.get<OnlineStats[]>(`${this.apiUrl}/online-stats`);
