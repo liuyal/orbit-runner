@@ -19,7 +19,7 @@ RUN sed -i 's/https/http/g' /etc/apk/repositories && \
 
 # Environment variables
 ENV PYTHONPATH=/home/orbit-runner
-ENV MONGODB_HOST=mongodb-app
+ENV MONGODB_HOST=mongodb
 
 # Copy requirements file and install dependencies
 COPY requirements.txt /tmp/requirements.txt
