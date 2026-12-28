@@ -1,29 +1,34 @@
 services:
-
-  runner-frontend:
+  orbit-runner-frontend:
     build:
       context: ..
       dockerfile: docker/dockerfile_frontend
-    image: runner-frontend:latest
-    container_name: runner-frontend
+    image: orbit-runner-frontend:latest
+    container_name: orbit-runner-frontend
     restart: unless-stopped
     depends_on:
-      - runner-backend
+      - orbit-runner-backend
+    ports:
+      - "127.0.0.1:8080:80"
     networks:
       - orbit-net
 
-  runner-backend:
+  orbit-runner-backend:
     build:
       context: .
       dockerfile: dockerfile_backend
-    image: runner-backend:latest
-    container_name: runner-backend
+    image: orbit-runner-backend:latest
+    container_name: orbit-runner-backend
     restart: unless-stopped
     env_file:
       - ../env/.env
     environment:
       - PYTHONPATH=/home/orbit-runner
       - MONGODB_HOST=mongodb
+    depends_on:
+      - mongodb
+    ports:
+      - "5000:5000"
     volumes:
       - ../:/home/orbit-runner
     networks:
@@ -42,6 +47,8 @@ services:
       - "27017:27017"
     volumes:
       - /datadrive/sftp_user/mongodb:/data/db
+    networks:
+      - orbit-net
 
 networks:
   orbit-net:
