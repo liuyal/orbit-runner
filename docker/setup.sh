@@ -12,13 +12,17 @@ show_help() {
   echo ""
   echo "Options:"
   echo "  -h, --help            Show this help message and exit"
-  echo "  -c, --clean           Clean up Docker containers and images"
+  echo "  -c, --clean-containers  Stop and remove Orbit Docker containers"
+  echo "  -i, --clean-images      Remove Orbit Docker images"
   echo "  -p, --stop            Stop and remove all Docker containers"
   echo "  -b, --build           Build Docker images"
   echo "  -s, --start           Start Docker containers"
   echo "  -f, --force-recreate  Force recreate containers on start"
   echo
 }
+
+ORBIT_NAMES=(orbit-runner-frontend orbit-runner-backend mongodb)
+
 
 # Load environment variables from .env file if it exists
 if [ -f ../env/.env ]; then
@@ -37,8 +41,11 @@ for ((i=0; i<$#; i++)); do
     show_help
     exit 0
 
-  elif [[ "$arg" == "--clean" || "$arg" == "-c" ]]; then
-    CLEAN_FLAG="--clean"
+  elif [[ "$arg" == "--clean-containers" || "$arg" == "-c" ]]; then
+    CLEAN_CONTAINERS_FLAG="--clean-containers"
+
+  elif [[ "$arg" == "--clean-images" || "$arg" == "-i" ]]; then
+    CLEAN_IMAGES_FLAG="--clean-images"
 
   elif [[ "$arg" == "--stop" || "$arg" == "-p" ]]; then
     STOP_FLAG="--stop"
@@ -61,13 +68,20 @@ if [[ -n "$STOP_FLAG" ]]; then
   echo "Docker containers cleanup complete"
 fi
 
-if [[ -n "$CLEAN_FLAG" ]]; then
-  echo "Cleaning up Docker containers and images..."
-  docker stop $(docker ps -q)
-  docker rm -f $(docker ps -aq)
-  docker system prune -af
-  docker volume prune -af
-  echo "Docker cleanup complete"
+if [[ -n "$CLEAN_CONTAINERS_FLAG" ]]; then
+  echo "Cleaning up Docker containers..."
+  for name in "${ORBIT_NAMES[@]}"; do
+    docker rm -f "$name" >/dev/null 2>&1 && echo "Removed container $name"
+  done
+  echo "Docker container cleanup complete"
+fi
+
+if [[ -n "$CLEAN_IMAGES_FLAG" ]]; then
+  echo "Cleaning up Docker images..."
+  for name in "${ORBIT_NAMES[@]}"; do
+    docker image rm -f "$name:latest" >/dev/null 2>&1 && echo "Removed image $name:latest"
+  done
+  echo "Docker image cleanup complete"
 fi
 
 if [[ -n "$BUILD_FLAG" ]]; then
